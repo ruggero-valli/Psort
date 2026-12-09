@@ -193,6 +193,10 @@ def cmd_stats(con, cfg, a):
 
 
 def main(argv=None):
+    if sys.stdout is None:          # no console (the Windows app): messages and errors go to a log file
+        log = Path(os.environ.get(paths.ENV) or paths.default_data_dir())
+        log.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(log / "psort.log", "a", encoding="utf-8", buffering=1)
     ap = argparse.ArgumentParser(prog="psort")
     ap.add_argument("--data-dir", help=f"data folder (default: ${paths.ENV} or {paths.default_data_dir()})")
     sub = ap.add_subparsers(dest="cmd")

@@ -88,6 +88,7 @@ def selftest(window, base, result):
     """The installed app works: its libraries load, the pages reach the in-process server. Results in
     `result` (ok, checks); closes the window at the end."""
     checks = result["checks"] = []
+    window.events.loaded.wait(60)                       # the window is up and has shown its first page
 
     def check(name, ok, detail=""):
         checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:500]})
@@ -121,8 +122,6 @@ def run(debug=False, selftest_mode=False):
     if they passed). The data folder is paths.data_dir()."""
     folder = paths.data_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    if sys.stdout is None:                              # no console (Windows GUI app): log to the data folder
-        sys.stdout = sys.stderr = open(folder / "psort.log", "a", encoding="utf-8", buffering=1)
     if sys.platform.startswith("linux"):
         # WebKitGTK's DMA-BUF renderer shows a blank window on some GPUs (often NVIDIA).
         os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
@@ -131,8 +130,7 @@ def run(debug=False, selftest_mode=False):
     base = start_server()
     api = Api(base)
     window = webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
-                                   maximized=not selftest_mode, hidden=selftest_mode, text_select=True,
-                                   zoomable=True)
+                                   maximized=not selftest_mode, text_select=True, zoomable=True)
     window.events.loaded += lambda: window.set_title(window.evaluate_js("document.title") or "Psort")
     icon = Path(__file__).with_name("web") / "logo.png"     # SVG needs a pixbuf loader that may be missing
     result = {"ok": False}

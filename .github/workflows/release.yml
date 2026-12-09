@@ -95,11 +95,19 @@ jobs:
 
       - name: Self-test result
         if: always()
+        shell: python
         run: |
-          cat "${TMPDIR:-${TEMP:-/tmp}}/psort-selftest.txt" /tmp/psort-selftest.txt 2>/dev/null || true
-          cat "${TEMP:-/tmp}"/psort-selftest-*/psort.log 2>/dev/null || true
+          import glob, os, pathlib, tempfile
+          tmp = pathlib.Path(tempfile.gettempdir())
+          logs = [tmp / "psort-selftest.txt", *map(pathlib.Path, glob.glob(str(tmp / "psort-selftest-*" / "*.log")))]
+          home = pathlib.Path.home()
+          logs += [home / "AppData/Local/Psort/psort.log"]
+          for f in logs:
+              if f.exists():
+                  print(f"===== {f}\n{f.read_text(errors='replace')}")
 
       - uses: actions/upload-artifact@v5
+        if: always()
         with:
           name: psort-${{ runner.os }}
           path: dist/*

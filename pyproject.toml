@@ -88,6 +88,7 @@ requires = [
 [tool.briefcase.app.psort.macOS]
 # Apple Silicon only: a universal build would have to merge single-architecture wheels (pydantic-core).
 universal_build = false
+min_os_version = "14.0"                 # onnxruntime's wheels need macOS 14 (Sonoma)
 
 [tool.briefcase.app.psort.linux]
 requires = ["pygobject<3.51"]           # 3.51+ needs girepository-2.0

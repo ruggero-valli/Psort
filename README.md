@@ -4,10 +4,15 @@ Psort sorts each day's new arXiv astro-ph papers by how likely you are to want t
 you one at a time. You rate each paper with one key; Psort learns from your ratings and from your own
 bibliography, so the papers worth reading move to the top of the list. Everything runs on your computer.
 
+**User guide: <https://ruggero-valli.github.io/Psort/>**
+
 ## Install
 
-Installers for Mac, Windows and Linux are on the way. Until then Psort runs from this repository, with
-[mamba](https://mamba.readthedocs.io) (or conda):
+Installers for Mac (Apple Silicon), Windows and Linux (.deb) are on the
+[releases page](https://github.com/ruggero-valli/Psort/releases/latest). They are not signed: the
+[install guide](https://ruggero-valli.github.io/Psort/install/) explains how to open Psort the first time.
+
+From this repository instead, with [mamba](https://mamba.readthedocs.io) (or conda):
 
 ```bash
 mamba env create -f environment.yml
@@ -16,9 +21,7 @@ mamba activate psort
 ```
 
 On Linux the window needs WebKitGTK: `sudo apt install gir1.2-webkit2-4.1` (`-4.0` on Ubuntu 22.04).
-
-Start Psort from the menu, or with `./scripts/psort-app.sh`. It opens in its own window; closing the window
-ends it.
+Start Psort from the menu, or with `./scripts/psort-app.sh`.
 
 ## How it works
 
@@ -121,6 +124,10 @@ psort stats
 The language models are ONNX exports (`scripts/export_onnx.py`, needs `pip install -e ".[export]"`) hosted on
 the GitHub release `models-1`; Psort downloads them into `models/` in the default data folder
 (`$PSORT_MODELS_DIR` to change it).
+
+Installers: `[tool.briefcase]` in `pyproject.toml`, built and self-tested by `.github/workflows/release.yml`
+(by hand: artifacts only; on a tag `vX.Y.Z`: a draft GitHub release). The user guide is `docs/` (MkDocs,
+`.github/workflows/docs.yml`).
 
 Settings: defaults in `src/psort/defaults.toml`; changed values are stored in the database
 (Settings page, `GET` / `PUT /api/settings`). `psort --selftest` checks an installation (window, pages,

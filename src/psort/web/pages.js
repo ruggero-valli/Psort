@@ -7,14 +7,15 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
+/** The top bar, laid out like the paper view's: logo (home) on the left, the pages on the right. */
 function nav(here) {
-  const n = el("nav", {className: "pagenav"});
-  const b = el("a", {className: "brand", href: "/"});
+  const b = el("a", {className: "brand", href: "/", title: "Home"});
   b.innerHTML = LOGO + "Psort";
-  n.append(b);
+  b.querySelector("svg").classList.add("logo");
+  const links = el("nav", {className: "toplinks"});
   for (const [href, label] of [["/reading", "Reading list"], ["/history", "History"], ["/stats", "Stats"], ["/training", "Training data"]])
-    n.append(el("a", {href, textContent: label, className: href === here ? "here" : ""}));
-  document.querySelector(".reading").prepend(n);
+    links.append(el("a", {href, textContent: label, className: href === here ? "here" : ""}));
+  document.body.prepend(el("header", {id: "topbar"}, b, el("span", {className: "spacer"}), links));
 }
 
 function paperUrl(p) {

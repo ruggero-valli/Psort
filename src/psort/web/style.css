@@ -20,6 +20,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+html { scrollbar-gutter: stable; }       /* same layout with and without a scrollbar */
 body {
   background: var(--bg); color: var(--fg);
   font: 17px/1.5 "Source Sans 3", "Segoe UI", system-ui, sans-serif;
@@ -36,7 +37,8 @@ kbd {
   display: flex; align-items: center; gap: 18px; padding: 0 24px;
   border-bottom: 1px solid var(--line); background: var(--bg); z-index: 5; font-size: 15px;
 }
-#topbar .brand { font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+#topbar .brand { font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px;
+                 color: var(--fg); text-decoration: none; }
 .logo { width: 24px; height: 24px; flex: none; }
 .logo.big { width: 30px; height: 30px; vertical-align: -4px; margin-right: 8px; }
 #topbar .spacer { flex: 1; }
@@ -138,7 +140,7 @@ option { color: var(--fg); background: var(--bg); }
 #search-cancel:hover { color: var(--bad); }
 
 /* ---- reading list ---- */
-.reading { max-width: 980px; margin: 0 auto; padding: 24px 32px; }
+.reading { max-width: 980px; margin: 0 auto; padding: calc(var(--top) + 24px) 32px 24px; }
 .reading button { font: inherit; font-size: 14px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px;
                   background: var(--chip); color: var(--fg); cursor: pointer; }
 .reading button:disabled { opacity: .45; cursor: default; }
@@ -149,15 +151,11 @@ option { color: var(--fg); background: var(--bg); }
                        background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }
 
 .toplinks { display: flex; gap: 14px; }
+.toplinks a.here { color: var(--fg); text-decoration: none; }        /* not bold: the links keep their place */
 
-/* ---- sub pages (reading list, history, stats) ---- */
-.pagenav { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; font-size: 15px; }
-.pagenav .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 20px;
-                  color: var(--fg); text-decoration: none; margin-right: 8px; }
-.pagenav .brand svg { width: 26px; height: 26px; }
-.pagenav a.here { color: var(--fg); font-weight: 600; text-decoration: none; }
+/* ---- sub pages (reading list, history, stats, training data) ---- */
 .reading .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0;
-                    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+                    border-bottom: 1px solid var(--line); position: sticky; top: var(--top); background: var(--bg); z-index: 2; }
 .reading .toolbar button, .reading .toolbar select, .reading .toolbar input[type=search] {
   font: inherit; font-size: 14px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--chip); color: var(--fg); cursor: pointer; }

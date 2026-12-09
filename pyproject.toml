@@ -61,7 +61,7 @@ pythonpath = ["src"]
 [tool.briefcase]
 project_name = "Psort"
 bundle = "io.github.ruggero-valli"
-version = "0.1.0"
+version = "0.1.1"
 url = "https://github.com/ruggero-valli/Psort"
 license = "MIT"
 license-files = ["LICENSE"]

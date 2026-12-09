@@ -3,8 +3,10 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
+## [Unreleased] — 0.1.1.dev0
+
 ## [0.1.0] — 2026-12-09
-First release: installers for Windows and Linux (macOS to follow), a welcome page for new users, a
+First release: installers for macOS (Apple Silicon, macOS 14 or later), Windows and Linux, a welcome page for new users, a
 user guide.
 
 ### Added

@@ -7,7 +7,7 @@ Download the installer for your computer from the
 |---|---|
 | Mac with Apple Silicon (M1 or later), macOS 14 Sonoma or later | `Psort-<version>.dmg` |
 | Windows 10 or 11 | `Psort-<version>.msi` |
-| Ubuntu 24.04, Debian 13 or similar | `psort_<version>-1~ubuntu-noble_amd64.deb` |
+| Ubuntu 24.04, Debian 13 or similar | `psort_<version>-1.ubuntu-noble_amd64.deb` |
 
 Psort needs about 700 MB of disk: 250 MB for the app, 440 MB for its language models (downloaded the first
 time you open a list), and a few tens of MB for your data.

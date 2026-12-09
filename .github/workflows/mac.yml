@@ -1,0 +1,56 @@
+# The macOS installer of an existing release, built again (e.g. when no macOS runner was free for the tag's
+# run): Actions → macOS installer → Run workflow, with the tag. Self-tested, then added to the release.
+name: macOS installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag, e.g. v0.1.0"
+        required: true
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-latest]     # whichever is free first; both upload the same file
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          uname -m
+          python -m pip install briefcase
+          python -m pip wheel --no-deps proxy-tools -w "$RUNNER_TEMP/wheels"
+          export PIP_FIND_LINKS="$RUNNER_TEMP/wheels"
+          briefcase create macOS --no-input
+          briefcase build macOS --no-input
+          briefcase package macOS --adhoc-sign --no-input
+          ls -l dist
+      - name: Install and self-test
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /Volumes/Psort
+          /Volumes/Psort/Psort.app/Contents/MacOS/Psort --selftest
+      - name: Self-test result
+        if: always()
+        run: cat "$(python -c 'import tempfile; print(tempfile.gettempdir())')"/psort-selftest.* || true
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" dist/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: psort-macOS-${{ matrix.runner }}
+          path: dist/*

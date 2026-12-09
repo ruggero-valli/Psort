@@ -115,7 +115,9 @@ stays on by default.
   Python, WebKitGTK from apt). Each is installed and run with `--selftest` in CI. On a tag the workflow makes a
   draft release with the CHANGELOG section; publishing it is a manual step. Unsigned: the install guide explains
   Gatekeeper (Privacy & Security → "Open Anyway") and SmartScreen ("More info → Run anyway"). The start screen
-  says when GitHub has a newer release (`updates.py`, once a day, can be switched off).
+  says when GitHub has a newer release (`updates.py`, once a day, can be switched off). `mac.yml` rebuilds the
+  `.dmg` of an existing tag and adds it to the release (macOS runners are often busy). Windows: pywebview's
+  window icon must be an `.ico`, so none is passed (the app has its own).
 - **Docs:** user guide in `docs/` (MkDocs Material), published to GitHub Pages by `.github/workflows/docs.yml`
   (<https://ruggero-valli.github.io/Psort/>, redirected to the owner's custom domain). `?` in the top bar opens
   the guide at the current page's section.
@@ -153,7 +155,7 @@ tests/
 
 | # | Phase | Left to do |
 |---|---|---|
-| R7 ◐ | Release 0.1.0 | install the CI-built installers by hand on Windows (SmartScreen, link opening, Save dialog) and Mac (Gatekeeper, logo); set `__version__ = "0.1.0"`, tag `v0.1.0`, publish the draft release; 2–3 friends as beta, feedback through GitHub issues |
+| R7 ◐ | Release 0.1.0 | draft `v0.1.0` has the `.deb` and `.msi` (CI self-tests pass); `.dmg` from `mac.yml` once a macOS runner is free; install by hand on Windows (SmartScreen, links, Save dialog) and Mac (Gatekeeper); publish; 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
 
 Development caveat: the browser launcher (`install-desktop.sh --browser`) restarts the server when the code

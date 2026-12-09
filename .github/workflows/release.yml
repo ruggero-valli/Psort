@@ -1,0 +1,129 @@
+# Installers of Psort for Linux (.deb), macOS (.dmg, Apple Silicon) and Windows (.msi), built with Briefcase.
+# Each is installed and started with --selftest (window, pages, libraries) before it is kept.
+#   - run by hand (Actions → Release → Run workflow): installers as workflow artifacts only
+#   - on a tag vX.Y.Z: also a DRAFT GitHub release with the installers and the CHANGELOG section;
+#     check it and press "Publish" on GitHub.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux system
+            sign: ""
+          - os: macos-15
+            target: macOS
+            sign: --adhoc-sign
+          - os: windows-latest
+            target: windows
+            sign: --adhoc-sign
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/psort/__init__.py)
+          test "$want" = "$have" || { echo "tag $GITHUB_REF_NAME but psort.__version__ = $have"; exit 1; }
+
+      # Linux system packages are built with the system python3; Mac and Windows bundle their own Python.
+      - uses: actions/setup-python@v6
+        if: runner.os != 'Linux'
+        with:
+          python-version: "3.12"
+
+      - name: System packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-dev python3-venv python3-pip \
+            libgirepository1.0-dev libcairo2-dev pkg-config gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install Briefcase
+        run: |
+          python -m pip install briefcase
+          # proxy-tools (needed by pywebview) only exists as source; Briefcase installs wheels only.
+          python -m pip wheel --no-deps proxy-tools -w "$RUNNER_TEMP/wheels"
+          echo "PIP_FIND_LINKS=$RUNNER_TEMP/wheels" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          briefcase create ${{ matrix.target }} --no-input
+          briefcase build ${{ matrix.target }} --no-input
+          briefcase package ${{ matrix.target }} ${{ matrix.sign }} --no-input
+          ls -l dist
+
+      - name: Install and self-test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          xvfb-run -a psort --selftest
+
+      - name: Install and self-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /Volumes/Psort
+          /Volumes/Psort/Psort.app/Contents/MacOS/Psort --selftest
+
+      - name: Install and self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem dist\*.msi)[0].FullName
+          Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait
+          $exe = Get-ChildItem -Recurse -Filter "Psort.exe" -ErrorAction SilentlyContinue `
+            "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" | Select-Object -First 1
+          if (-not $exe) { Get-Content install.log -Tail 50; throw "installed Psort.exe not found" }
+          Write-Host "installed at $($exe.FullName)"
+          $p = Start-Process $exe.FullName -ArgumentList "--selftest" -Wait -PassThru
+          exit $p.ExitCode
+
+      - name: Self-test result
+        if: always()
+        run: |
+          cat "${TMPDIR:-${TEMP:-/tmp}}/psort-selftest.txt" /tmp/psort-selftest.txt 2>/dev/null || true
+          cat "${TEMP:-/tmp}"/psort-selftest-*/psort.log 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: psort-${{ runner.os }}
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          # this version's section of the CHANGELOG
+          awk -v v="$ver" '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' CHANGELOG.md > notes.md
+          printf '\n---\nInstall: see the [user guide](https://ruggero-valli.github.io/Psort/install/). ' >> notes.md
+          printf 'The installers are not signed: the guide explains how to open Psort the first time.\n' >> notes.md
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Psort $ver" --notes-file notes.md

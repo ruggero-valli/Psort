@@ -36,6 +36,8 @@ the data format may still change (the database is migrated automatically, after 
 - An author is named in the explanation only if among your 150 most frequent library authors ("co-author of
   N papers in your library").
 - Pages and scripts are always revalidated by the browser, so an update shows up without a forced reload.
+- Opening the PDF (`p`) or the arXiv page (`o`) no longer marks a paper "to read"; only `4`, `s` and the ☆ do.
+  So `4` after opening a paper stars it and moves on, instead of removing a star set by the opening.
 
 ### Removed
 - The `preferences` file and its levels.

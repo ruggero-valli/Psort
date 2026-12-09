@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS votes (
     excluded_at TEXT                       -- set: kept and shown, but not used for training
 );
 
--- Star = "to read": set by the star button / key 4, or by opening the PDF / arXiv page.
+-- Star = "to read": set by key 4, the star button or key s.
 CREATE TABLE IF NOT EXISTS opens (
     id         INTEGER PRIMARY KEY,
     paper_id   TEXT NOT NULL REFERENCES papers(id),

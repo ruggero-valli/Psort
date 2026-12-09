@@ -199,7 +199,7 @@ Both models run on the GPU, which also makes it cheap to try larger embedding mo
 - **Why:** a list is read from the top and often abandoned early. A paper to read that sinks is much worse than
   an uninteresting one that rises. Relative votes treated every misplacement alike, a star only added +1.5 to the
   target, and a paper could not "jump" more than 40–150 places, so a star at #120 was never pulled to the top.
-- **Tiers:** `1` not for me · `2` neutral · `3` interesting · `4` to read (= the star; also opening PDF/arXiv).
+- **Tiers:** `1` not for me · `2` neutral · `3` interesting · `4` to read (= the star). Opening the PDF/arXiv page is not a rating.
   One tier per paper: a vote removes the star; a star keeps the vote underneath (it counts again if unstarred).
 - **Pairs:** every two rated papers of the same list in different tiers, weighted by the difference of the tier
   gains 0 / 1 / 3 / 7 (NDCG-style 2^(tier−1) − 1) × time decay. No reach limit. `C` 0.3 → 0.1 (pair weights are ~3×

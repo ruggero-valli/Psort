@@ -32,8 +32,8 @@ to read first, then the interesting ones, then the rest.
 | `3` 👍 | interesting, but not to read now |
 | `4` ★ | to read: stars the paper and puts it on the reading list |
 
-Opening the PDF (`p`) or the arXiv page (`o`) also marks a paper "to read"; ☆/★ next to the title (or `s`) toggles it
-without moving on. A paper has one tier: voting 1–3 on a starred paper removes the star. Your choice stays
+`p` and `o` open the PDF and the arXiv page in a background tab without rating the paper; ☆/★ next to the
+title (or `s`) toggles "to read" without moving on. A paper has one tier: voting 1–3 on a starred paper removes the star. Your choice stays
 highlighted when you go back; choosing it again removes it. `←`/`→` (or space) move without rating.
 Search (top bar) filters the current list (× cancels it); "Psort" in the top bar goes home.
 

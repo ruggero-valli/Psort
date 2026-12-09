@@ -2,7 +2,7 @@
 
 Labels. Every paper you rated gets a tier:
     1 not for me · 2 neutral · 3 interesting   (vote keys 1–3)
-    4 to read                                  (star: key 4, the ☆ button, or opening the PDF / arXiv page)
+    4 to read                                  (star: key 4, the ☆ button or key s)
 A star overrides a vote.
 
 Training signal: pairs "a should rank above b" between rated papers of the same list, for every two

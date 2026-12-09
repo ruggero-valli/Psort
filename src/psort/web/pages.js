@@ -38,27 +38,6 @@ async function post(url, body) {
   return r.json();
 }
 
-/** Show the busy indicator while `work` (an async function) runs, if it takes more than a moment. */
-let busyCount = 0;
-async function busy(message, work) {
-  let box = document.getElementById("busy");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "busy";
-    box.setAttribute("role", "status");
-    box.innerHTML = '<span class="spin"></span><span class="msg"></span>';
-    document.body.append(box);
-  }
-  box.querySelector(".msg").textContent = message;
-  busyCount++;
-  const show = setTimeout(() => box.classList.add("on"), 250);
-  try {
-    return await work();
-  } finally {
-    clearTimeout(show);
-    if (--busyCount === 0) box.classList.remove("on");
-  }
-}
 
 /** Download a file made by the server (the indicator shows while it is being prepared). */
 async function download(url, message) {

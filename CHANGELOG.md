@@ -22,6 +22,9 @@ the data format may still change (the database is migrated automatically, after 
 - **Psort in its own window** (`psort`, `scripts/psort-app.sh`, menu entry "Psort App"): no browser and no
   server to start or stop. Reading list, History, Stats and Training data open in their own windows, PDF and
   arXiv links in the browser, exports and backups through a Save dialog.
+- **Progress** while a new list is prepared, a bibliography imported or the model retrained: the stage
+  (fetching from arXiv, computing embeddings, training, ranking) with counts and a bar. These run in the
+  background, so Psort keeps answering meanwhile (an import used to hold up everything else).
 - Unit tests (offline, no language models), run on Linux, macOS and Windows.
 - **Data folder per user** (`~/.local/share/psort`, `~/Library/Application Support/Psort`, `%LOCALAPPDATA%\Psort`),
   or any folder with `--data-dir` / `PSORT_DATA_DIR`. `psort restore` also takes a `psort.sqlite`, to move a

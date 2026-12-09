@@ -34,27 +34,6 @@ function write(path, body) {
 
 // ------------------------------------------------------------------ helpers
 
-/** Show the busy indicator while `work` (an async function) runs, if it takes more than a moment. */
-let busyCount = 0;
-async function busy(message, work) {
-  let box = document.getElementById("busy");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "busy";
-    box.setAttribute("role", "status");
-    box.innerHTML = '<span class="spin"></span><span class="msg"></span>';
-    document.body.append(box);
-  }
-  box.querySelector(".msg").textContent = message;
-  busyCount++;
-  const show = setTimeout(() => box.classList.add("on"), 250);
-  try {
-    return await work();
-  } finally {
-    clearTimeout(show);
-    if (--busyCount === 0) box.classList.remove("on");
-  }
-}
 
 function toast(msg, ms = 1200) {
   const t = $("toast");
@@ -165,7 +144,8 @@ async function newList(body) {
   $("status").textContent = "Fetching from arXiv and ranking…";
   for (const id of ["go-last", "go-custom"]) $(id).disabled = true;
   try {
-    const res = await busy("Fetching new papers from arXiv and ranking them…", () => call("/api/lists", body));
+    const res = await busy("Fetching new papers from arXiv and ranking them…",
+                           () => followJob(() => call("/api/jobs/list", body)));
     $("status").textContent = "";
     (res.warnings || []).forEach((w) => toast("⚠ " + w, 5000));
     if (!res.list) {

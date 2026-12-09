@@ -203,4 +203,6 @@ option { color: var(--fg); background: var(--bg); }
 #busy .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line);
               border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+#busy .bar { width: 120px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { #busy .spin { animation-duration: 2.5s; } }

@@ -9,11 +9,12 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, authors, backup, bibfiles, config, db, embed, fetch, imports, learn, ranker, schedule
+from . import __version__, authors, backup, bibfiles, config, db, embed, fetch, imports, jobs, learn, ranker, schedule
 
 CFG = config.load()                                # paths only: no database is opened on import
 WEB = Path(__file__).with_name("web")
@@ -101,7 +102,7 @@ def create_list(c, kind, scored, date_from=None, date_to=None, query=None, explo
     return lid
 
 
-def current_model(c):
+def current_model(c, progress=jobs.no_progress):
     """The learned model, retrained first if votes/stars changed since it was trained.
     None while there are no votes (cold-start ranking)."""
     model = learn.load_model(MODEL_FILE)
@@ -110,6 +111,7 @@ def current_model(c):
     except Exception:
         stale = True
     if stale:
+        progress("Training the model on your ratings")
         if learn.train(c, MODEL_FILE, CFG, log=lambda *a: None) is None:
             return None
         model = learn.load_model(MODEL_FILE)
@@ -139,8 +141,24 @@ class NewList(BaseModel):
     include_seen: bool = False
 
 
+def embed_new(c, progress=jobs.no_progress):
+    """Compute the missing embeddings (new papers, or all after restoring a backup without them)."""
+    with ranker._lock:
+        embed.embed_missing(c, chunk=64, progress=lambda name, done, total:
+                            progress(f"Computing embeddings ({name})", done, total))
+
+
 @app.post("/api/lists")
 def new_list(req: NewList):
+    return make_list(req)
+
+
+@app.post("/api/jobs/list")
+def new_list_job(req: NewList):
+    return {"job": jobs.start("list", lambda job: make_list(req, job.progress)).id}
+
+
+def make_list(req, progress=jobs.no_progress):
     c = con()
     if req.last:
         listings = schedule.recent_listings(req.last)
@@ -159,10 +177,12 @@ def new_list(req: NewList):
     try:
         latest = schedule.recent_listings(1)[0]
         if latest in listings:
-            fetch.fetch_latest(c, CFG)
+            progress("Fetching the latest announcement from arXiv")
+            fetch.fetch_latest(c, CFG, progress=lambda d, t: progress("Fetching the latest announcement from arXiv", d, t))
         lo = min(listings) - timedelta(days=7)
         hi = min(max(listings), fetch.today_utc())
-        fetch.fetch_range(c, CFG, lo, hi)
+        progress("Fetching papers from arXiv")
+        fetch.fetch_range(c, CFG, lo, hi, progress=lambda d, t: progress("Fetching papers from arXiv", d, t))
         db.merge_doi_duplicates(c)
     except Exception as e:  # offline etc.: rank what we have
         warnings.append(f"fetch failed: {e}")
@@ -182,12 +202,12 @@ def new_list(req: NewList):
         return {"list": None, "items": [], "hidden_seen": hidden, "warnings": warnings,
                 "listings": days}
     try:
-        with ranker._lock:
-            embed.embed_missing(c)          # new papers, or everything after restoring a backup without them
-        model = current_model(c)
+        embed_new(c, progress)
+        model = current_model(c, progress)
     except Exception as e:
         model = None
         warnings.append(f"learned model unavailable ({e}); using the cold-start ranking")
+    progress("Ranking", 0, len(ids))
     scored = ranker.score(c, ids, model)
     lid = create_list(c, "daily", scored, min(days), max(days),
                       explore_every=CFG.get("ranking", {}).get("explore_every", 10),
@@ -571,9 +591,18 @@ def exclude_rating(req: ExcludeRating):
 
 @app.post("/api/train")
 def train_now():
+    return retrain()
+
+
+@app.post("/api/jobs/train")
+def train_job():
+    return {"job": jobs.start("train", lambda job: retrain(job.progress)).id}
+
+
+def retrain(progress=jobs.no_progress):
     c = con()
-    with ranker._lock:
-        embed.embed_missing(c)
+    embed_new(c, progress)
+    progress("Training the model on your ratings")
     meta = learn.train(c, MODEL_FILE, CFG, log=lambda *a: None)
     if meta is None:
         MODEL_FILE.unlink(missing_ok=True)       # nothing left to learn from: back to the cold start
@@ -584,9 +613,29 @@ def train_now():
 async def import_bibliography(request: Request, name: str = "bibliography.bib", complete: bool = True):
     """Body: the content of a .bib or .ris file. Adds it to the library as a new import."""
     text = (await request.body()).decode("utf-8-sig", errors="replace")
+    return await run_in_threadpool(import_text, text, name, complete)
+
+
+@app.post("/api/jobs/import")
+async def import_job(request: Request, name: str = "bibliography.bib", complete: bool = True):
+    text = (await request.body()).decode("utf-8-sig", errors="replace")
+    return {"job": jobs.start("import", lambda job: import_text(text, name, complete, job.progress)).id}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: int):
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such job (Psort was restarted?)")
+    return job.as_dict()
+
+
+def import_text(text, name, complete=True, progress=jobs.no_progress):
     c = con()
+    progress(f"Reading {name}")
     try:
-        rep = imports.import_file(c, CFG, text=text, name=name, complete=complete)
+        rep = imports.import_file(c, CFG, text=text, name=name, complete=complete,
+                                  progress=lambda d, t: progress("Completing the entries from arXiv", d, t))
     except bibfiles.BibTeXError as e:
         raise HTTPException(400, f"could not read {name}: {e}")
     if not rep["in_library"]:

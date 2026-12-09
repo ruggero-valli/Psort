@@ -6,6 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
+<script src="/static/busy.js"></script>
 <script src="/static/pages.js"></script>
 </head>
 <body>
@@ -85,7 +86,7 @@ function renderModel(t) {
   const btn = el("button", {textContent: "Retrain now"});
   btn.onclick = async () => {
     btn.disabled = true;
-    try { await busy("Retraining the model…", () => post("/api/train")); } catch (e) { alert(e.message); }
+    try { await busy("Retraining the model…", () => followJob(() => post("/api/jobs/train"))); } catch (e) { alert(e.message); }
     load();
   };
   box.replaceChildren(el("span", {textContent: text + stale + " "}), el("span", {className: "actions"}, btn));
@@ -203,7 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
     s.textContent = "";
     try {
       const r = await busy(`Reading ${f.name} and completing it from arXiv (can take a minute)…`,
-                           () => upload(`/api/imports?name=${encodeURIComponent(f.name)}`, f));
+                           () => followJob(() => upload(`/api/jobs/import?name=${encodeURIComponent(f.name)}`, f)));
       s.textContent = `${r.in_library} papers added from ${r.name}` +
         (r.skipped_without_title ? `, ${r.skipped_without_title} entries without a title skipped` : "") + ".";
       load();

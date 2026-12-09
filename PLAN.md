@@ -384,6 +384,8 @@ Psort/
 │   ├── ranker.py           # cold-start score, "why", search, exploration
 │   ├── learn.py            # tier labels, pairs, features, pairwise model, evaluation
 │   ├── server.py           # FastAPI JSON API + static pages
+│   ├── jobs.py             # background tasks with progress (new list, import, retrain)
+│   ├── app.py              # the app window (pywebview) + in-process server
 │   └── web/                # index (paper view), reading, history, stats, training; plain JS, vendored KaTeX
 ├── prototype/              # R1 packaging prototype (Briefcase + pywebview)
 ├── tests/                  # offline tests on a synthetic world (conftest.py); tests/data: old schema
@@ -485,7 +487,7 @@ tests/
 |---|---|---|
 | R0 ✅ | Baseline | a few days of real tier votes; current state tagged `v0.0.1`; `evaluate` numbers recorded (§9.6) |
 | R1 ◐ | Packaging prototype | a hello-world pywebview + FastAPI app built by GitHub Actions into `.dmg`, `.msi`, `.deb`, and started on each OS (friends test Mac/Windows). Done first: the riskiest part |
-| R2 ◐ | Skeleton | (LICENSE, pyproject, version, changelog done) `src/` layout, web/ inside the package, per-user data folder, settings, background jobs with progress, import of the current `data/psort.sqlite`; tests run on Linux/Mac/Windows in CI |
+| R2 ✅ | Skeleton | (LICENSE, pyproject, version, changelog done) `src/` layout, web/ inside the package, per-user data folder, settings, background jobs with progress, import of the current `data/psort.sqlite`; tests run on Linux/Mac/Windows in CI |
 | R3 | Embeddings | ONNX for both models, model choice in Settings, no torch; `evaluate` within noise of R0 |
 | R4 | Onboarding | (import itself done, §9.4) first-run wizard: arXiv categories (astro-ph default), `.bib`/`.ris` import, keywords (editor done: Training data page, schema 3), fetch the last week |
 | R5 ✅ | Data control | (done, §9.4) export/import backup + BibTeX/CSV export (§9.1); **Training data page**: sessions and import batches with include/exclude toggles (reversible, `excluded_at`), single ratings excluded or deleted, model card (trained when, on what, metrics, "retrain now"); absorbs the History page |
@@ -553,6 +555,10 @@ Level with the relative-vote numbers of §2.6; three tier lists are too few to t
   psort env, WebKitGTK typelibs from the system (`scripts/psort-app.sh` sets `GI_TYPELIB_PATH`); conda's
   gdk-pixbuf reads no SVG, so the window icon is `logo.png`. Exit with `os._exit` (a normal exit can crash in
   GTK while the server thread runs).
-- ⏳ Background jobs with progress (fetch / embed / train without blocking requests).
+- ✅ Background jobs with progress (`jobs.py`; `POST /api/jobs/{list,train,import}`, `GET /api/jobs/<id>`):
+  stage + counts + bar in the busy indicator (`web/busy.js`, shared by all pages). The direct endpoints stay
+  for the CLI and tests. Real run on a copy of the data: latest listing, 135 papers fetched, embedded
+  (GPU), model retrained and ranked in 24 s. The import endpoint was `async` and ran the import on the event
+  loop, holding up every other request; it now runs in a thread.
 - Daily data moved to the per-user folder (`~/.local/share/psort`) with `restore data/psort.sqlite`; the
   project's `data/` (schema 3) stays as it was and is used only by `./run.sh` from now on.

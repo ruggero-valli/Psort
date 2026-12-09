@@ -105,6 +105,8 @@ def embed_missing(con, names=MODELS, chunk=512, progress=None):
         if not rows:
             report[name] = (0, 0.0)
             continue
+        if progress:
+            progress(name, 0, len(rows))           # (loading the model can take a few seconds)
         model = get_model(name)
         t0 = time.time()
         for i in range(0, len(rows), chunk):

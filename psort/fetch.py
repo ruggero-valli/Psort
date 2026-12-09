@@ -1,0 +1,203 @@
+"""Fetch papers from arXiv.
+
+- fetch_range(): all papers in the configured categories submitted in a date range (arXiv API).
+  A category match on ANY category is enough, so cross-listings are included.
+- fetch_latest(): the latest announcement (new + cross-listed, no replacements), via RSS,
+  then full metadata via the API.
+- fetch_ids(): metadata for specific arXiv ids (used by the importers).
+"""
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+
+from . import db, schedule
+
+API = "https://export.arxiv.org/api/query"
+RSS = "https://rss.arxiv.org/rss/{feed}"
+NS = {"a": "http://www.w3.org/2005/Atom",
+      "arxiv": "http://arxiv.org/schemas/atom",
+      "os": "http://a9.com/-/spec/opensearch/1.1/"}
+
+_last_request = [0.0]
+
+
+def _get(url, cfg, retries=4):
+    """HTTP GET respecting arXiv's rate limit, with retries on transient errors."""
+    delay = cfg["arxiv"]["delay_seconds"]
+    for attempt in range(retries):
+        wait = _last_request[0] + delay - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _last_request[0] = time.monotonic()
+        req = urllib.request.Request(url, headers={"User-Agent": cfg["arxiv"]["user_agent"]})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt == retries - 1:
+                raise
+            time.sleep(delay * (attempt + 2))
+    raise RuntimeError("unreachable")
+
+
+def split_id(raw):
+    """'http://arxiv.org/abs/2612.02902v1' -> ('2612.02902', 'v1')"""
+    m = re.search(r"abs/(.+?)(v\d+)?$", raw)
+    return m.group(1), (m.group(2) or "")
+
+
+def _clean(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def parse_entry(e):
+    aid, ver = split_id(e.findtext("a:id", namespaces=NS))
+    published = e.findtext("a:published", namespaces=NS) or ""
+    prim = e.find("arxiv:primary_category", NS)
+    return {
+        "id": aid,
+        "arxiv_id": aid,
+        "version": ver,
+        "title": _clean(e.findtext("a:title", namespaces=NS)),
+        "abstract": _clean(e.findtext("a:summary", namespaces=NS)),
+        "authors": [_clean(a.findtext("a:name", namespaces=NS)) for a in e.findall("a:author", NS)],
+        "categories": [c.get("term") for c in e.findall("a:category", NS)],
+        "primary_category": prim.get("term") if prim is not None else None,
+        "published": published,
+        "updated": e.findtext("a:updated", namespaces=NS),
+        "comments": _clean(e.findtext("arxiv:comment", namespaces=NS)),
+        "journal_ref": _clean(e.findtext("arxiv:journal_ref", namespaces=NS)),
+        "doi": _clean(e.findtext("arxiv:doi", namespaces=NS)),
+        "year": int(published[:4]) if published[:4].isdigit() else None,
+        "announced": schedule.listing_date(published).isoformat() if published else None,
+        "origin": "arxiv",
+    }
+
+
+def _api_pages(params, cfg, progress=None):
+    """Yield parsed entries for an API query, page by page."""
+    size = cfg["arxiv"]["page_size"]
+    start, total = 0, None
+    while total is None or start < total:
+        q = dict(params, start=start, max_results=size)
+        root = ET.fromstring(_get(API + "?" + urllib.parse.urlencode(q), cfg))
+        total = int(root.findtext("os:totalResults", namespaces=NS) or 0)
+        entries = root.findall("a:entry", NS)
+        if not entries and start < total:
+            # arXiv occasionally returns an empty page; retry once, then give up on the rest
+            root = ET.fromstring(_get(API + "?" + urllib.parse.urlencode(q), cfg))
+            entries = root.findall("a:entry", NS)
+            if not entries:
+                raise RuntimeError(f"arXiv returned an empty page at {start}/{total}")
+        for e in entries:
+            if e.find("a:title", NS) is not None and e.findtext("a:title", namespaces=NS) != "Error":
+                yield parse_entry(e)
+        start += len(entries)
+        if progress:
+            progress(min(start, total), total)
+
+
+def _cat_query(cfg):
+    cats = cfg["arxiv"]["categories"]
+    return "(" + " OR ".join(f"cat:{c}" for c in cats) + ")"
+
+
+def fetch_range(con, cfg, d_from, d_to, progress=None):
+    """Fetch all papers submitted on days d_from..d_to (inclusive, UTC). Returns #papers stored.
+
+    A submission day is complete once it was fetched after the announcement covering its last
+    submissions (see schedule.py); complete days are skipped.
+    """
+    d_from, d_to = _as_date(d_from), _as_date(d_to)
+    days = [d_from + timedelta(n) for n in range((d_to - d_from).days + 1)]
+    done = {r["day"]: r["fetched_at"] for r in con.execute("SELECT * FROM fetched_days")}
+    last_announcement = schedule.announced_at(schedule.recent_listings(1)[0])
+
+    def needed(d):
+        t = done.get(d.isoformat())
+        if t is None:
+            return True
+        t = datetime.fromisoformat(t)
+        # complete, or nothing has been announced since the last fetch
+        return t < schedule.day_complete_at(d) and t < last_announcement
+
+    days = [d for d in days if needed(d)]
+    if not days:
+        return 0
+    # one query over the remaining span (cheaper than one per day)
+    lo, hi = days[0], days[-1]
+    q = {"search_query": f"{_cat_query(cfg)} AND submittedDate:[{lo:%Y%m%d}0000 TO {hi:%Y%m%d}2359]",
+         "sortBy": "submittedDate", "sortOrder": "ascending"}
+    per_day, n = {}, 0
+    for p in _api_pages(q, cfg, progress):
+        db.upsert_paper(con, p)
+        per_day[p["published"][:10]] = per_day.get(p["published"][:10], 0) + 1
+        n += 1
+    stamp = db.now()
+    for d in days:
+        con.execute("INSERT OR REPLACE INTO fetched_days VALUES (?, ?, ?)",
+                    (d.isoformat(), stamp, per_day.get(d.isoformat(), 0)))
+    con.commit()
+    return n
+
+
+def fetch_ids(con, cfg, ids, progress=None):
+    """Fetch metadata for a list of arXiv ids. Returns the set of ids found."""
+    found = set()
+    ids = list(dict.fromkeys(ids))
+    chunk = 100
+    for i in range(0, len(ids), chunk):
+        part = ids[i:i + chunk]
+        for p in _api_pages({"id_list": ",".join(part)}, cfg):
+            db.upsert_paper(con, p)
+            found.add(p["id"])
+        con.commit()
+        if progress:
+            progress(min(i + chunk, len(ids)), len(ids))
+    return found
+
+
+def latest_announcement_ids(cfg):
+    """Return (announcement_date, [arXiv ids]) of new + cross-listed papers in the RSS feeds."""
+    ids, ann = [], None
+    for feed in cfg["arxiv"]["rss_feeds"]:
+        root = ET.fromstring(_get(RSS.format(feed=feed), cfg))
+        ch = root.find("channel")
+        pub = ch.findtext("pubDate")
+        if pub:
+            ann = parsedate_to_datetime(pub).date()
+        for item in ch.findall("item"):
+            typ = item.findtext("{http://arxiv.org/schemas/atom}announce_type") or ""
+            if typ not in ("new", "cross"):
+                continue
+            m = re.search(r"abs/(.+)$", item.findtext("link") or "")
+            if m:
+                ids.append(m.group(1))
+    return ann, list(dict.fromkeys(ids))
+
+
+def fetch_latest(con, cfg, progress=None):
+    """Fetch the latest announcement. Returns (announcement_date, [ids])."""
+    ann, ids = latest_announcement_ids(cfg)
+    missing = [i for i in ids if not con.execute(
+        "SELECT 1 FROM papers WHERE id = ? AND origin = 'arxiv'", (i,)).fetchone()]
+    if missing:
+        fetch_ids(con, cfg, missing, progress)
+    if ann:
+        con.executemany("UPDATE papers SET announced = ? WHERE id = ?",
+                        [(ann.isoformat(), i) for i in ids])
+    con.commit()
+    return ann, ids
+
+
+def _as_date(d):
+    return d if isinstance(d, date) else date.fromisoformat(d)
+
+
+def today_utc():
+    return datetime.now(timezone.utc).date()

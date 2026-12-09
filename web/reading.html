@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Psort · reading list</title>
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="/static/pages.js"></script>
+</head>
+<body>
+<div class="reading">
+  <h2 id="heading">Reading list <small id="count" style="color:var(--muted);font-weight:400"></small></h2>
+  <p style="color:var(--muted);margin-top:0">Papers you marked ★ “to read” (key 4, the star, or opening the PDF or arXiv page).
+    <b>Mark as read</b> hides papers from this list but keeps them in the “to read” tier for the ranking.
+    <b>Remove star</b> takes them out of that tier (use it for papers starred by mistake; a vote they had counts again).</p>
+  <div class="toolbar">
+    <label><input type="checkbox" id="all"> all</label>
+    <button id="archive" disabled>✓ Mark as read</button>
+    <button id="unstar" disabled>☆ Remove star</button>
+    <span class="note" id="selinfo"></span>
+    <span class="spacer"></span>
+    <button id="export" title="Download these papers as BibTeX">⤓ BibTeX</button>
+    <button id="toggle"></button>
+  </div>
+  <div id="rows"></div>
+</div>
+<script>
+let showRead = new URLSearchParams(location.search).has("read");
+let items = [];
+const chosen = new Set();
+
+function updateToolbar() {
+  const n = chosen.size;
+  document.getElementById("archive").disabled = n === 0;
+  document.getElementById("unstar").disabled = n === 0;
+  document.getElementById("archive").textContent = showRead ? "↺ Back to reading list" : "✓ Mark as read";
+  document.getElementById("selinfo").textContent = n ? `${n} selected` : "";
+  document.getElementById("all").checked = n > 0 && n === items.length;
+  for (const row of document.querySelectorAll("#rows .row"))
+    row.classList.toggle("checked", chosen.has(row.dataset.id));
+}
+
+async function load() {
+  const r = await (await fetch(`/api/reading?archived=${showRead}`)).json();
+  items = r.items;
+  chosen.clear();
+  document.getElementById("heading").firstChild.textContent = showRead ? "Read papers " : "Reading list ";
+  document.getElementById("count").textContent = `(${items.length})`;
+  document.getElementById("toggle").textContent = showRead ? `← To read (${r.n_other})` : `Read papers (${r.n_other}) →`;
+  const rows = document.getElementById("rows");
+  rows.replaceChildren();
+  if (!items.length) rows.append(el("p", {textContent: showRead ? "Nothing marked as read yet." : "Nothing to read. 🎉", style: "color:var(--muted)"}));
+  for (const p of items) {
+    const box = el("input", {type: "checkbox"});
+    box.onchange = () => { box.checked ? chosen.add(p.id) : chosen.delete(p.id); updateToolbar(); };
+    const sub = el("div", {className: "sub"},
+      `${shortAuthors(p.authors)} · ${p.id} · starred ${p.opened_at.slice(0, 10)}` +
+      (p.archived_at ? ` · read ${p.archived_at.slice(0, 10)}` : ""));
+    if (p.is_arxiv) sub.append(" · ", el("a", {href: `https://arxiv.org/pdf/${p.id}`, target: "_blank", textContent: "PDF"}));
+    const body = el("div", {},
+      el("h3", {}, el("a", {href: paperUrl(p), target: "_blank", textContent: p.title})), sub);
+    const row = el("div", {className: "row sel"}, box, body);
+    row.dataset.id = p.id;
+    rows.append(row);
+  }
+  updateToolbar();
+  math(rows);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  nav("/reading");
+  document.getElementById("all").onchange = (e) => {
+    chosen.clear();
+    if (e.target.checked) items.forEach((p) => chosen.add(p.id));
+    document.querySelectorAll("#rows input[type=checkbox]").forEach((b) => b.checked = e.target.checked);
+    updateToolbar();
+  };
+  document.getElementById("archive").onclick = async () => {
+    await post("/api/reading/archive", {paper_ids: [...chosen], undo: showRead});
+    load();
+  };
+  document.getElementById("unstar").onclick = async () => {
+    if (!confirm(`Remove the star from ${chosen.size} paper(s)? They will no longer count as “to read” for the ranking.`)) return;
+    await post("/api/reading/unstar", {paper_ids: [...chosen]});
+    load();
+  };
+  document.getElementById("export").onclick = () => { location.href = `/api/export/reading.bib?archived=${showRead}`; };
+  document.getElementById("toggle").onclick = () => {
+    showRead = !showRead;
+    history.replaceState(null, "", showRead ? "?read" : location.pathname);
+    load();
+  };
+  load();
+});
+</script>
+</body>
+</html>

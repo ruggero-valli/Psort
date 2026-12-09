@@ -1,0 +1,18 @@
+name: psort
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - scipy
+  - scikit-learn
+  - fastapi
+  - uvicorn
+  - pytest
+  - httpx           # FastAPI's TestClient (tests only)
+  - pip
+  - pip:
+      # PyPI torch wheels for Linux bundle CUDA 12 (works with the installed NVIDIA driver)
+      - torch
+      - sentence-transformers
+      - adapters        # needed to load the SPECTER2 proximity adapter

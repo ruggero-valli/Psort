@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Psort · history</title>
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="/static/pages.js"></script>
+</head>
+<body>
+<div class="reading">
+  <h2>History <small id="count" style="color:var(--muted);font-weight:400"></small></h2>
+  <p style="color:var(--muted);margin-top:0">Every paper you rated, newest first. Change its tier, remove the rating (✕), or keep it but
+    stop the model from training on it (whole lists and library imports: <a href="/training">Training data</a>).</p>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="filter: title, author, arXiv id" style="width:280px">
+    <select id="tier">
+      <option value="">all ratings</option>
+      <option value="4">★ to read</option><option value="3">👍 interesting</option>
+      <option value="2">～ neutral</option><option value="1">👎 not for me</option>
+    </select>
+  </div>
+  <div id="rows"></div>
+  <div class="pager"><button id="prev">← newer</button><span id="page"></span><button id="next">older →</button></div>
+</div>
+<script>
+// tiers: 1–3 are votes, 4 ("to read") is the star; a paper has one tier
+const SYM = {1: "👎", 2: "～", 3: "👍", 4: "★"};
+const NAME = {1: "not for me", 2: "neutral", 3: "interesting", 4: "to read"};
+const LIMIT = 50;
+let offset = 0;
+
+function listLabel(r) {
+  if (r.list_id == null) return "no list";
+  const days = r.date_from === r.date_to ? r.date_from : `${r.date_from} – ${r.date_to}`;
+  return (r.kind === "search" ? `search “${r.query}” in ${days}` : `listing ${days}`) + `, #${r.position + 1}`;
+}
+
+function row(r) {
+  const tier = () => r.opened ? 4 : r.vote;
+  const votes = el("span", {className: "votes"});
+  const mark = () => votes.querySelectorAll("button").forEach((x, k) => x.classList.toggle("selected", k + 1 === tier()));
+  for (const v of [1, 2, 3, 4]) {
+    const b = el("button", {textContent: SYM[v], title: NAME[v]});
+    b.onclick = async () => {
+      if (tier() === v) return;
+      if (v === 4) {
+        await post("/api/open", {paper_id: r.id, list_id: r.list_id, kind: "star"});
+        r.opened = true;
+      } else {
+        // a vote replaces the star (the server removes it)
+        const res = await post("/api/vote", {list_id: r.list_id, paper_id: r.id, position: r.position, vote: v});
+        r.vote = v; r.vote_id = res.vote_id; r.opened = false;
+      }
+      d.style.opacity = 1;
+      del.disabled = false;
+      mark();
+    };
+    votes.append(b);
+  }
+  const del = el("button", {textContent: "✕", title: "remove this rating"});
+  const use = el("button", {className: "keep"});
+  const showUse = () => {
+    use.textContent = r.excluded ? "⊘ not used for training" : "used for training";
+    use.title = r.excluded ? "click to use this rating for training again" : "click to keep this rating but not train on it";
+    d.classList.toggle("excluded", !!r.excluded);
+  };
+  use.onclick = async () => {
+    await post("/api/training/rating", {paper_id: r.id, excluded: !r.excluded});
+    r.excluded = !r.excluded;
+    showUse();
+  };
+  const sub = el("div", {className: "sub"},
+    `${shortAuthors(r.authors)} · ${r.id} · rated ${r.voted_at.slice(0, 16).replace("T", " ")} · ${listLabel(r)}`,
+    votes, del, use);
+  const d = el("div", {className: "row"},
+    el("h3", {}, el("a", {href: paperUrl(r), target: "_blank", textContent: r.title})), sub);
+  del.onclick = async () => {
+    if (r.vote_id) await post(`/api/vote/${r.vote_id}/undo`);
+    if (r.opened) await post(`/api/unopen/${r.id}`);
+    r.vote = null; r.vote_id = null; r.opened = false;
+    d.style.opacity = .4;
+    mark();
+    del.disabled = true;
+  };
+  mark();
+  showUse();
+  return d;
+}
+
+async function load() {
+  const p = new URLSearchParams({offset, limit: LIMIT, q: document.getElementById("q").value});
+  const t = document.getElementById("tier").value;
+  if (t) p.set("tier", t);
+  const r = await (await fetch(`/api/history?${p}`)).json();
+  document.getElementById("count").textContent = `(${r.total} rated)`;
+  const rows = document.getElementById("rows");
+  rows.replaceChildren(...r.items.map(row));
+  if (!r.items.length) rows.append(el("p", {textContent: "Nothing matches.", style: "color:var(--muted)"}));
+  document.getElementById("page").textContent = r.total ? `${offset + 1}–${Math.min(offset + LIMIT, r.total)} of ${r.total}` : "";
+  document.getElementById("prev").disabled = offset === 0;
+  document.getElementById("next").disabled = offset + LIMIT >= r.total;
+  math(rows);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  nav("/history");
+  let timer;
+  document.getElementById("q").oninput = () => { clearTimeout(timer); timer = setTimeout(() => { offset = 0; load(); }, 250); };
+  document.getElementById("tier").onchange = () => { offset = 0; load(); };
+  document.getElementById("prev").onclick = () => { offset = Math.max(0, offset - LIMIT); load(); window.scrollTo(0, 0); };
+  document.getElementById("next").onclick = () => { offset += LIMIT; load(); window.scrollTo(0, 0); };
+  load();
+});
+</script>
+</body>
+</html>

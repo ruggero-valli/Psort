@@ -1,0 +1,202 @@
+"""Command line: python -m psort <command> ...
+
+  fetch --latest              latest announcement (new + cross-listed)
+  fetch --last N              papers submitted in the last N days
+  fetch --from D --to D       papers submitted in a date range (YYYY-MM-DD, inclusive)
+  import [FILE] [--name N]    add a .bib / .ris file to your library (no FILE: data/zotero_library.jsonl)
+  embed                       compute missing embeddings (specter2, bge; GPU if available)
+  serve [--port P] [--test]   start the web UI (opens the browser); --test = sandbox copy of the DB
+  train                       train the ranking model on your votes (also automatic in the UI)
+  evaluate [--drop ...]       cross-validated comparison: learned model vs library similarity
+  stats                       database summary
+  export [FILE] [--no-embeddings]   back up everything into one .psort file (to move to another computer)
+  restore FILE                replace all data with a .psort backup (the current data is saved first)
+"""
+import argparse
+import sys
+from pathlib import Path
+from datetime import timedelta
+
+from . import config, db, fetch, imports
+
+
+def _progress(done, total):
+    print(f"\r  {done}/{total}", end="", file=sys.stderr, flush=True)
+    if done >= total:
+        print(file=sys.stderr)
+
+
+def cmd_fetch(con, cfg, a):
+    if a.latest:
+        ann, ids = fetch.fetch_latest(con, cfg, _progress)
+        print(f"announcement {ann}: {len(ids)} papers (new + cross-listed)")
+    else:
+        if a.last:
+            d_to = fetch.today_utc()
+            d_from = d_to - timedelta(days=a.last - 1)
+        else:
+            if not (a.date_from and a.date_to):
+                sys.exit("give --latest, --last N, or --from and --to")
+            d_from, d_to = a.date_from, a.date_to
+        n = fetch.fetch_range(con, cfg, d_from, d_to, progress=_progress)
+        print(f"{d_from} .. {d_to}: {n} papers fetched" + ("" if n else " (already complete)"))
+    db.merge_doi_duplicates(con)
+
+
+def cmd_import(con, cfg, a):
+    if a.file:
+        rep = imports.import_file(con, cfg, a.file, name=a.name, complete=not a.no_complete, progress=_progress)
+    else:
+        rep = imports.run(con, cfg, config.ROOT / "data", complete=not a.no_complete, progress=_progress)
+    missing = rep.pop("not_found_on_arxiv", [])
+    for k, v in rep.items():
+        print(f"  {k}: {v}")
+    if missing:
+        print(f"  not found on arXiv ({len(missing)}): {', '.join(missing[:20])}"
+              + (" ..." if len(missing) > 20 else ""))
+
+
+def cmd_export(con, cfg, a):
+    from . import backup
+    path = Path(a.file or backup.default_name())
+    m = backup.export(con, path, embeddings=not a.no_embeddings)
+    print(f"backup written to {path} ({path.stat().st_size / 1e6:.1f} MB): " +
+          ", ".join(f"{v} {k}" for k, v in m["counts"].items()))
+
+
+def cmd_restore(con, cfg, a):
+    from . import backup, learn
+    m = backup.read_manifest(a.file)
+    print(f"backup of {m['created']} (Psort {m['app_version']}): " +
+          ", ".join(f"{v} {k}" for k, v in m["counts"].items()))
+    if not a.yes and input("Replace ALL current data with it? The current data is saved first. [y/N] ").lower() != "y":
+        sys.exit("nothing changed")
+    con.close()
+    backup.restore(a.file, cfg["data"]["db"], learn.model_path(cfg["data"]["db"]))
+    print("restored" + ("" if m["embeddings"] else "; embeddings are recomputed when you next open a list"))
+
+
+def cmd_embed(con, cfg, a):
+    from . import embed
+
+    def prog(name, done, total):
+        print(f"\r  {name}: {done}/{total}", end="", file=sys.stderr, flush=True)
+        if done >= total:
+            print(file=sys.stderr)
+
+    for name, (n, secs) in embed.embed_missing(con, progress=prog).items():
+        rate = f" ({n / secs:.0f} papers/s)" if n and secs else ""
+        print(f"{name}: embedded {n} papers in {secs:.1f} s{rate}")
+
+
+def cmd_serve(con, cfg, a):
+    import threading
+    import webbrowser
+
+    import os
+    import sqlite3
+
+    import uvicorn
+    if a.test:
+        test_db = config.test_db_path(cfg["data"]["db"])
+        if a.reset_test or not test_db.exists():
+            for suffix in ("", "-wal", "-shm"):
+                Path(str(test_db) + suffix).unlink(missing_ok=True)
+            src = sqlite3.connect(cfg["data"]["db"])
+            dst = sqlite3.connect(test_db)
+            src.backup(dst)          # consistent copy, even with WAL
+            dst.close()
+            src.close()
+            print(f"TEST MODE: fresh copy of the database -> {test_db}")
+        else:
+            print(f"TEST MODE: using existing test copy {test_db} (--reset-test for a fresh one)")
+        os.environ["PSORT_TEST"] = "1"
+    port = a.port or cfg["server"]["port"]
+    url = f"http://127.0.0.1:{port}/"
+    if not a.no_browser:
+        threading.Timer(1.5, webbrowser.open, (url,)).start()
+    print(f"Psort running at {url}  (Ctrl+C to stop)")
+    uvicorn.run("psort.server:app", host="127.0.0.1", port=port, log_level="warning")
+
+
+def cmd_train(con, cfg, a):
+    from . import learn
+    if learn.train(con, learn.model_path(cfg["data"]["db"]), cfg) is None:
+        print("no votes yet: nothing to train")
+
+
+def cmd_evaluate(con, cfg, a):
+    from . import learn
+    r = learn.evaluate(con, drop=tuple(a.drop or ()))
+    fmt = lambda d: (f"stars in top 10 % {d['star_top10']:.2f} ± {d['star_top10_sd']:.2f} | "
+                     f"star median pct {d['star_median']:.3f} | star AUC {d['star_auc']:.3f} | "
+                     f"tier rho {d['tier_rho']:.3f} | pair acc {d['pair_acc']:.3f}")
+    print(f"{'library only':14}", fmt(r["baseline"]))
+    for C, d in r["model"].items():
+        print(f"{'model C=' + str(C):14}", fmt(d))
+    print(f"best C = {r['best_C']}  (± = spread over folds)")
+
+
+def cmd_stats(con, cfg, a):
+    q = lambda s: con.execute(s).fetchone()[0]
+    n_all = q("SELECT COUNT(*) FROM papers")
+    n_arxiv = q("SELECT COUNT(*) FROM papers WHERE origin = 'arxiv'")
+    n_abs = q("SELECT COUNT(*) FROM papers WHERE abstract <> ''")
+    print(f"papers:          {n_all}")
+    print(f"  from arXiv:    {n_arxiv}")
+    print(f"  with abstract: {n_abs}")
+    for name, n, ex in con.execute("SELECT i.name, COUNT(l.paper_id), i.excluded_at FROM imports i "
+                                   "LEFT JOIN library l ON l.import_id = i.id GROUP BY i.id"):
+        print(f"library:         {n} from {name}" + (" (excluded)" if ex else ""))
+    r = con.execute("SELECT MIN(day), MAX(day), COUNT(*) FROM fetched_days").fetchone()
+    if r[2]:
+        print(f"fetched days:    {r[2]} ({r[0]} .. {r[1]})")
+    for m, n in con.execute("SELECT model, COUNT(*) FROM embeddings GROUP BY model"):
+        print(f"embeddings {m + ':':9} {n}")
+    print(f"votes:           {q('SELECT COUNT(*) FROM votes WHERE undone_at IS NULL')}")
+    print(f"to read (stars): {q('SELECT COUNT(DISTINCT paper_id) FROM opens WHERE undone_at IS NULL')}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="psort")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch")
+    f.add_argument("--latest", action="store_true")
+    f.add_argument("--last", type=int)
+    f.add_argument("--from", dest="date_from")
+    f.add_argument("--to", dest="date_to")
+    i = sub.add_parser("import")
+    i.add_argument("file", nargs="?", help=".bib or .ris file")
+    i.add_argument("--name", help="name of the import (default: the file name)")
+    i.add_argument("--no-complete", action="store_true", help="don't fetch metadata from arXiv")
+    sub.add_parser("embed")
+    sv = sub.add_parser("serve")
+    sv.add_argument("--port", type=int)
+    sv.add_argument("--no-browser", action="store_true")
+    sv.add_argument("--test", action="store_true",
+                    help="use a copy of the database; nothing is recorded in the real one")
+    sv.add_argument("--reset-test", action="store_true", help="with --test: start from a fresh copy")
+    sub.add_parser("train")
+    ev = sub.add_parser("evaluate")
+    ev.add_argument("--drop", nargs="*", choices=["knn", "authors", "specter2", "bge"],
+                    help="feature groups to leave out (ablation)")
+    sub.add_parser("stats")
+    x = sub.add_parser("export")
+    x.add_argument("file", nargs="?", help="default: psort-backup-<date>.psort")
+    x.add_argument("--no-embeddings", action="store_true", help="smaller file; embeddings are recomputed later")
+    r = sub.add_parser("restore")
+    r.add_argument("file")
+    r.add_argument("--yes", action="store_true", help="don't ask for confirmation")
+    a = ap.parse_args(argv)
+
+    cfg = config.load()
+    # `serve` opens its own connections (to the sandbox copy with --test): never open the real DB here,
+    # or a schema migration would run on it even in test mode.
+    con = None if a.cmd == "serve" else db.connect(cfg["data"]["db"])
+    {"fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed, "serve": cmd_serve,
+     "train": cmd_train, "evaluate": cmd_evaluate, "stats": cmd_stats, "export": cmd_export,
+     "restore": cmd_restore}[a.cmd](con, cfg, a)
+
+
+if __name__ == "__main__":
+    main()

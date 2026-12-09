@@ -1,0 +1,93 @@
+# R1 packaging prototype: build installers of prototype/ on Linux, macOS and Windows, install each one
+# and start it with --selftest (window opens, page reaches the in-process server, window closes).
+name: R1 packaging prototype
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "prototype/**"
+      - ".github/workflows/r1-prototype.yml"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux system
+            sign: ""
+          - os: macos-14
+            target: macOS
+            sign: --adhoc-sign
+          - os: windows-latest
+            target: windows
+            sign: --adhoc-sign
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: prototype
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: System packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository1.0-dev libcairo2-dev pkg-config \
+            gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb
+
+      - name: Install Briefcase
+        run: python -m pip install briefcase
+
+      - name: Build
+        run: |
+          briefcase create ${{ matrix.target }} --no-input
+          briefcase build ${{ matrix.target }} --no-input
+          briefcase package ${{ matrix.target }} ${{ matrix.sign }} --no-input
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psort-hello-${{ runner.os }}
+          path: prototype/dist/*
+
+      - name: Install and self-test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          xvfb-run -a psorthello --selftest
+
+      - name: Install and self-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /Volumes/psort-hello
+          "/Volumes/psort-hello/Psort Hello.app/Contents/MacOS/Psort Hello" --selftest
+
+      - name: Install and self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem dist\*.msi)[0].FullName
+          Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait
+          $exe = Get-ChildItem -Recurse -Filter "Psort Hello.exe" -ErrorAction SilentlyContinue `
+            "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" | Select-Object -First 1
+          if (-not $exe) { Get-Content install.log -Tail 50; throw "installed exe not found" }
+          Write-Host "installed at $($exe.FullName)"
+          $p = Start-Process $exe.FullName -ArgumentList "--selftest" -Wait -PassThru
+          exit $p.ExitCode
+
+      - name: Self-test result
+        if: always()
+        run: |
+          for f in ~/.local/share/psort-hello ~/Library/"Application Support"/psort-hello \
+                   "$LOCALAPPDATA/psort-hello"; do
+            [ -d "$f" ] && cat "$f"/selftest.txt "$f"/log.txt 2>/dev/null
+          done
+          true

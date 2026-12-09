@@ -1,0 +1,41 @@
+# Package metadata. Development still uses the conda env (environment.yml) and ./run.sh; the installers for
+# Mac / Windows / Linux come with the release restructure (PLAN.md §9), which will also move the code to src/
+# and replace torch by ONNX Runtime.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psort"
+dynamic = ["version"]
+description = "Personal arXiv paper sorter: ranks new papers by what you want to read"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "web/vendor/katex/LICENSE"]
+authors = [{ name = "Ruggero Valli" }]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "fastapi",
+    "uvicorn",
+    "torch",
+    "sentence-transformers",
+    "adapters",              # SPECTER2 proximity adapter
+]
+
+[project.optional-dependencies]
+test = ["pytest", "httpx"]
+
+[project.scripts]
+psort = "psort.__main__:main"
+
+[tool.setuptools]
+packages = ["psort"]
+
+[tool.setuptools.dynamic]
+version = { attr = "psort.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
+the data format may still change (the database is migrated automatically, after saving a copy).
+
+## [Unreleased] — 0.1.0.dev0
+
+### Added
+- **Tier voting**: `1` not for me · `2` neutral · `3` interesting · `4` to read (= the star). The ranking is
+  trained to put the papers you want to read first: a paper to read that sinks counts 7× more than a mix-up
+  among the others.
+- **Bibliography import**: `.bib` (Zotero, Mendeley, JabRef, BibDesk, Paperpile, ADS, Google Scholar) and `.ris`
+  files, from the Training data page or `psort import FILE`. Each file is its own import.
+- **Training data page**: switch lists, single ratings (in History) and library imports on or off for training
+  without deleting them; delete a list with its ratings; see what the model was trained on; retrain now.
+- **Backup and restore**: one `.psort` file with all your data, to move to another computer
+  (Training data page, `psort export` / `psort restore`); BibTeX export of the reading list; CSV of all ratings.
+- Database schema versions with automatic migration; a copy of the database is saved before each migration.
+- A busy indicator while Psort works (ranking a new list, retraining, imports, backups, stats).
+- **Keywords**, edited on the Training data page (one phrase per line), replace the `preferences` file. They
+  shape the ranking until there are ratings and explain why a paper is in a list.
+- Unit tests (offline, no language models).
+- MIT license.
+
+### Changed
+- `psort evaluate` measures where the papers to read end up (share in the top 10 % of their list).
+- Old relative votes were converted to tiers (1, 2 → not for me; 3 → neutral; 4, 5 → interesting).
+- Short-memory half-life 120 → 60 days (the long memory stays 730 days); like other settings, it takes effect
+  at the next retraining.
+- Long pages: the Training data page shows the 10 most recent lists and Stats the 5 most recent, with a
+  button for older ones.
+- The language models are loaded from the local cache without contacting huggingface.co (a minute's delay
+  on a slow connection).
+- Keyword tags ("why" of a paper) are stricter: about 5 % of papers get one, instead of about half, which
+  were often matched on shared words only. The topic tags stored with existing lists are dropped.
+- An author is named in the explanation only if among your 150 most frequent library authors ("co-author of
+  N papers in your library").
+- Pages and scripts are always revalidated by the browser, so an update shows up without a forced reload.
+
+### Removed
+- The `preferences` file and its levels.
+- Relative voting (1–5 = much lower … much higher), preference-topic features of the learned model,
+  `--config`, `fetch --force`, `train --C`, `embed --model`, one-off development scripts.
+
+## [0.0.1] — 2026-12-04
+First version in daily use (relative voting, Zotero library, reading list, history, stats).

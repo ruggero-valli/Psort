@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Psort · training data</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/pages.js"></script>
+</head>
+<body>
+<div class="reading">
+  <h2>Training data</h2>
+  <p class="hint">What the ranking learns from. Switching something off keeps it (in History, the reading list
+    and Stats) but stops the model from using it; switch it on again at any time. The model is retrained when you
+    open a new list, or with the button below.</p>
+
+  <div class="card" id="model"></div>
+
+  <h3 class="section">Your ratings, by list</h3>
+  <p class="hint">Turn off a list you rated carelessly or in an unusual mood. Single ratings can be turned off in
+    <a href="/history">History</a>.</p>
+  <table class="batches" id="lists"></table>
+
+  <h3 class="section">Your library</h3>
+  <p class="hint">Papers you saved elsewhere. Psort looks for new papers that resemble them or share their
+    authors; until you have rated some papers, this is all the ranking has to go on. Export your library from
+    Zotero, Mendeley, JabRef, BibDesk, Paperpile, ADS… as BibTeX (.bib) or RIS (.ris).</p>
+  <div class="actions">
+    <label class="button">+ Add a bibliography (.bib, .ris)<input type="file" id="bibfile" accept=".bib,.ris,.txt"></label>
+    <span class="hint" id="importstatus"></span>
+  </div>
+  <table class="batches" id="imports"></table>
+
+  <h3 class="section">Your keywords</h3>
+  <p class="hint">Words or short phrases for what you want to read about, one per line (e.g. <i>common envelope</i>,
+    <i>neutron stars</i>, <i>gravitational-wave sources</i>). They
+    shape the ranking until you have rated some papers.</p>
+  <textarea id="keywords" rows="8" spellcheck="false" aria-label="keywords, one per line"></textarea>
+  <div class="actions">
+    <button id="savekw" disabled>Save keywords</button>
+    <span class="hint" id="kwstatus"></span>
+  </div>
+
+  <h3 class="section">Your data</h3>
+  <p class="hint">A backup is one file with all your data (ratings, lists, library, papers), to move Psort to
+    another computer. Restoring replaces all current data; a copy of it is kept next to the database.</p>
+  <div class="actions">
+    <button id="backup">⤓ Download backup</button>
+    <label><input type="checkbox" id="slim"> smaller backup</label>
+  </div>
+  <p class="hint" id="embhint"></p>
+  <div class="actions">
+    <label class="button">⤒ Restore from a backup…<input type="file" id="restorefile" accept=".psort"></label>
+    <button id="exportbib">Reading list as BibTeX</button>
+    <button id="exportcsv">All ratings as CSV</button>
+    <span class="hint" id="restorestatus"></span>
+  </div>
+</div>
+<script>
+const TIERS = [[4, "★"], [3, "👍"], [2, "～"], [1, "👎"]];
+const day = (s) => (s || "").slice(0, 10);
+
+function listName(l) {
+  const days = l.date_from === l.date_to ? l.date_from : `${l.date_from} – ${l.date_to}`;
+  return l.kind === "search" ? `search “${l.query}” in ${days}` : `listing ${days}`;
+}
+
+function toggle(on, onchange) {
+  const b = el("input", {type: "checkbox", checked: on, title: on ? "used for training" : "not used for training"});
+  b.onchange = () => onchange(b.checked);
+  return b;
+}
+
+function renderModel(t) {
+  const box = document.getElementById("model");
+  box.className = "card" + (t.stale ? " stale" : "");
+  const m = t.model;
+  const text = m
+    ? `Model trained ${new Date(m.created).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"})} on ${m.n_votes} rated papers (${m.n_pairs.toLocaleString()} comparisons) and a library of ${t.library_active} papers.`
+    : `No learned model: lists are ranked by similarity to your library (${t.library_active} papers).`;
+  const n = (t.n_pairs_now || 0).toLocaleString();
+  const stale = !t.stale || !t.n_pairs_now ? ""
+    : m ? ` Your training data changed since: ${n} comparisons now.` : ` Your ratings give ${n} comparisons to learn from.`;
+  const btn = el("button", {textContent: "Retrain now"});
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try { await busy("Retraining the model…", () => post("/api/train")); } catch (e) { alert(e.message); }
+    load();
+  };
+  box.replaceChildren(el("span", {textContent: text + stale + " "}), el("span", {className: "actions"}, btn));
+}
+
+const SHOW = 10;                 // lists shown before "show older"
+let listsShown = SHOW;
+
+function renderLists(lists) {
+  const t = document.getElementById("lists");
+  t.replaceChildren(el("tr", {}, ...["Use", "List", "Rated on", ...TIERS.map(([, s]) => s), "Used", ""].map(
+    (h) => el("th", {textContent: h}))));
+  if (!lists.length) t.append(el("tr", {}, el("td", {colSpan: 9, textContent: "No ratings yet."})));
+  for (const l of lists.slice(0, listsShown)) {
+    const del = el("button", {textContent: "Delete", title: "delete the list and its ratings (cannot be undone)"});
+    del.onclick = async () => {
+      const stars = l.tiers[4] || 0;
+      if (!confirm(`Delete the list “${listName(l)}” and its ${l.n_rated} ratings?` +
+                   (stars ? ` Its ${stars} ★ papers leave your reading list.` : "") + " This cannot be undone.")) return;
+      await post(`/api/training/list/${l.id}/delete`); load();
+    };
+    const tr = el("tr", {className: l.excluded_at ? "off" : ""});
+    tr.append(el("td", {}, toggle(!l.excluded_at, async (on) => {
+      await post(`/api/training/list/${l.id}`, {excluded: !on}); load(); })));
+    tr.append(el("td", {textContent: listName(l)}), el("td", {textContent: day(l.created_at)}));
+    for (const [k] of TIERS) tr.append(el("td", {className: "num", textContent: l.tiers[k] || ""}));
+    tr.append(el("td", {className: "num", textContent: `${l.n_used} / ${l.n_rated}`}), el("td", {className: "num"}, del));
+    t.append(tr);
+  }
+  const rest = lists.length - listsShown;
+  if (rest > 0) {
+    const more = el("button", {textContent: `Show older lists (${rest} more)`});
+    more.onclick = () => { listsShown += 50; renderLists(lists); };
+    t.append(el("tr", {}, el("td", {colSpan: 9}, more)));
+  }
+}
+
+function renderImports(imports) {
+  const t = document.getElementById("imports");
+  t.replaceChildren(el("tr", {}, ...["Use", "Import", "Added", "Papers", ""].map((h) => el("th", {textContent: h}))));
+  for (const i of imports) {
+    const del = el("button", {textContent: "Remove", title: "remove from the library (cannot be undone)"});
+    del.onclick = async () => {
+      if (!confirm(`Remove “${i.name}” (${i.n_items} papers) from your library?`)) return;
+      await post(`/api/training/import/${i.id}/delete`); load();
+    };
+    const tr = el("tr", {className: i.excluded_at ? "off" : ""},
+      el("td", {}, toggle(!i.excluded_at, async (on) => { await post(`/api/training/import/${i.id}`, {excluded: !on}); load(); })),
+      el("td", {textContent: `${i.name} (${i.source})`}), el("td", {textContent: day(i.created_at)}),
+      el("td", {className: "num", textContent: i.n_active}), el("td", {className: "num"}, del));
+    t.append(tr);
+  }
+}
+
+async function upload(url, file, status) {
+  const r = await fetch(url, {method: "POST", body: file});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+function renderBackup(b) {
+  const fmt = (mb) => mb < 1 ? "under 1 MB" : `about ${Math.round(mb)} MB`;
+  const mins = Math.max(1, Math.round(b.papers_embedded / 1000));   // ~15 papers/s on a CPU, both models
+  document.getElementById("embhint").textContent =
+    `A full backup is ${fmt(b.with_mb)}. The smaller one is ${fmt(b.without_mb)}: it leaves out data that ` +
+    `Psort recomputes from the papers' text (the embeddings), which takes roughly ${mins} minute${mins > 1 ? "s" : ""} ` +
+    "the first time you open a list.";
+}
+
+let savedKeywords = "";
+
+function renderKeywords(list) {
+  const box = document.getElementById("keywords");
+  savedKeywords = list.join("\n");
+  box.value = savedKeywords;
+  document.getElementById("savekw").disabled = true;
+}
+
+document.getElementById("keywords").addEventListener("input", (e) => {
+  document.getElementById("savekw").disabled = e.target.value.trim() === savedKeywords;
+  document.getElementById("kwstatus").textContent = "";
+});
+
+document.getElementById("savekw").onclick = async () => {
+  const lines = document.getElementById("keywords").value.split("\n");
+  const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify({keywords: lines})});
+  if (!r.ok) { alert(await r.text()); return; }
+  const kws = (await r.json()).keywords;
+  renderKeywords(kws);
+  document.getElementById("kwstatus").textContent = `Saved ${kws.length} keyword${kws.length === 1 ? "" : "s"}; ` +
+    "they apply from the next list you open.";
+};
+
+async function load() {
+  const t = await (await fetch("/api/training")).json();
+  renderBackup(t.backup);
+  renderModel(t);
+  renderLists(t.lists);
+  renderImports(t.imports);
+  renderKeywords((await (await fetch("/api/keywords")).json()).keywords);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  nav("/training");
+  document.getElementById("backup").onclick = () => download(
+    "/api/backup" + (document.getElementById("slim").checked ? "?embeddings=false" : ""), "Preparing the backup…")
+    .catch((e) => alert(e.message));
+  document.getElementById("exportbib").onclick = () => download("/api/export/reading.bib", "Exporting…");
+  document.getElementById("exportcsv").onclick = () => download("/api/export/ratings.csv", "Exporting…");
+  document.getElementById("bibfile").onchange = async (e) => {
+    const f = e.target.files[0], s = document.getElementById("importstatus");
+    if (!f) return;
+    s.textContent = "";
+    try {
+      const r = await busy(`Reading ${f.name} and completing it from arXiv (can take a minute)…`,
+                           () => upload(`/api/imports?name=${encodeURIComponent(f.name)}`, f));
+      s.textContent = `${r.in_library} papers added from ${r.name}` +
+        (r.skipped_without_title ? `, ${r.skipped_without_title} entries without a title skipped` : "") + ".";
+      load();
+    } catch (err) { s.textContent = "⚠ " + err.message; }
+    e.target.value = "";
+  };
+  document.getElementById("restorefile").onchange = async (e) => {
+    const f = e.target.files[0], s = document.getElementById("restorestatus");
+    if (!f) return;
+    if (!confirm(`Replace ALL your current Psort data with ${f.name}? A copy of the current data is kept.`)) {
+      e.target.value = ""; return;
+    }
+    s.textContent = "";
+    try {
+      const r = await busy("Restoring the backup…", () => upload("/api/restore", f));
+      const c = r.manifest.counts;
+      s.textContent = `Restored the backup of ${r.manifest.created.slice(0, 10)}: ${c.votes} votes, ${c.stars} to read, ${c.library} library entries.`;
+      load();
+    } catch (err) { s.textContent = "⚠ " + err.message; }
+    e.target.value = "";
+  };
+  load();
+});
+</script>
+</body>
+</html>

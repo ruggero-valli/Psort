@@ -360,32 +360,34 @@ Exploration is turned up for this session so the labels cover more than the curr
 
 ---
 
-## 6. Project layout (current; the release restructure is in §9)
+## 6. Project layout (current; the release target is in §9.2)
 
 ```
 Psort/
-├── PLAN.md  README.md
-├── environment.yml         # conda env "psort" (CUDA PyTorch)
-├── config.toml             # port, arXiv categories, exploration, learning half-lives and C
-├── preferences             # optional topic list (cold start + "why" line)
-├── run.sh                  # start the server in the psort env
+├── PLAN.md  README.md  CHANGELOG.md  LICENSE  pyproject.toml
+├── environment.yml         # conda env "psort" (CUDA PyTorch; installs psort itself editable)
+├── run.sh                  # start the server in the psort env, on the project's data/
 ├── scripts/                # desktop launcher (Linux): psort-launch.sh, install-desktop.sh, psort.desktop.in
-├── psort/
-│   ├── __main__.py         # CLI: fetch / import / embed / serve / train / evaluate / stats
-│   ├── config.py           # config.toml + test mode
+├── src/psort/
+│   ├── __main__.py         # CLI: [--data-dir] fetch / import / embed / serve / train / evaluate / stats / export / restore
+│   ├── paths.py            # per-user data folder, --data-dir / PSORT_DATA_DIR, test sandbox
+│   ├── config.py           # settings: defaults.toml + the user's values in the DB (table settings)
+│   ├── defaults.toml       # arXiv categories, exploration, learning half-lives and C, dev port
 │   ├── db.py               # schema (PRAGMA user_version) + migrations, upsert, DOI merge
 │   ├── fetch.py            # arXiv API (date range) + RSS (last announcement) + by-ID
 │   ├── schedule.py         # announcement calendar
-│   ├── imports.py          # Zotero library (.jsonl) → library table
+│   ├── imports.py          # Zotero .jsonl and .bib/.ris files → library
+│   ├── bibfiles.py         # BibTeX / RIS reader and BibTeX writer
+│   ├── backup.py           # .psort export / restore (also from a plain psort.sqlite)
 │   ├── embed.py            # SPECTER2 + bge, cached as float16
 │   ├── authors.py          # name normalisation, library author counts
-│   ├── prefs.py            # parse `preferences`
 │   ├── ranker.py           # cold-start score, "why", search, exploration
 │   ├── learn.py            # tier labels, pairs, features, pairwise model, evaluation
-│   └── server.py           # FastAPI JSON API + static pages
-├── web/                    # index (paper view), reading, history, stats; plain JS, vendored KaTeX
-├── tests/                  # 55 offline tests on a synthetic world (conftest.py)
-└── data/                   # (git-ignored) psort.sqlite (+ .bak copies before migrations), model, imports
+│   ├── server.py           # FastAPI JSON API + static pages
+│   └── web/                # index (paper view), reading, history, stats, training; plain JS, vendored KaTeX
+├── prototype/              # R1 packaging prototype (Briefcase + pywebview)
+├── tests/                  # offline tests on a synthetic world (conftest.py); tests/data: old schema
+└── data/                   # (git-ignored) the developer's data folder: psort.sqlite (+ .bak copies), model, imports
 ```
 
 ---
@@ -483,7 +485,7 @@ tests/
 |---|---|---|
 | R0 ✅ | Baseline | a few days of real tier votes; current state tagged `v0.0.1`; `evaluate` numbers recorded (§9.6) |
 | R1 ◐ | Packaging prototype | a hello-world pywebview + FastAPI app built by GitHub Actions into `.dmg`, `.msi`, `.deb`, and started on each OS (friends test Mac/Windows). Done first: the riskiest part |
-| R2 | Skeleton | (LICENSE, pyproject, version, changelog done) `src/` layout, web/ inside the package, per-user data folder, settings, background jobs with progress, import of the current `data/psort.sqlite`; tests run on Linux/Mac/Windows in CI |
+| R2 ◐ | Skeleton | (LICENSE, pyproject, version, changelog done) `src/` layout, web/ inside the package, per-user data folder, settings, background jobs with progress, import of the current `data/psort.sqlite`; tests run on Linux/Mac/Windows in CI |
 | R3 | Embeddings | ONNX for both models, model choice in Settings, no torch; `evaluate` within noise of R0 |
 | R4 | Onboarding | (import itself done, §9.4) first-run wizard: arXiv categories (astro-ph default), `.bib`/`.ris` import, keywords (editor done: Training data page, schema 3), fetch the last week |
 | R5 ✅ | Data control | (done, §9.4) export/import backup + BibTeX/CSV export (§9.1); **Training data page**: sessions and import batches with include/exclude toggles (reversible, `excluded_at`), single ratings excluded or deleted, model card (trained when, on what, metrics, "retrain now"); absorbs the History page |
@@ -532,3 +534,24 @@ Level with the relative-vote numbers of §2.6; three tier lists are too few to t
 - `.github/workflows/r1-prototype.yml`: builds `.deb` (Ubuntu 24.04), `.dmg` (Apple Silicon only), `.msi`, then
   installs each and runs `--selftest`. Needs the repository on GitHub.
 - ⏳ First CI run; friends start the `.dmg`/`.msi` by hand (Gatekeeper / SmartScreen dialogs, link opening).
+
+### 9.8 R2 status (9 Dec 2026, branch `r2-skeleton`)
+- ✅ `src/` layout, `web/` inside the package (wheel checked: pages, KaTeX, `defaults.toml` included);
+  torch & co. are the optional extra `embed`.
+- ✅ Per-user data folder (`paths.py`; no platformdirs needed), `--data-dir` / `PSORT_DATA_DIR`; `serve --test`
+  copies the database to `test/` inside the data folder. `run.sh` and the launcher use the project's `data/`.
+- ✅ Settings: `defaults.toml` + table `settings` (schema 4), validated against the defaults' types;
+  `GET`/`PUT /api/settings`, in effect without a restart. No settings page yet (R4 wizard / Training page).
+- ✅ Import of an existing database: `psort --data-dir NEW restore OLD/psort.sqlite` (read-only on the source,
+  checked and migrated in a temporary folder). Tried on a copy of the real data: 712 votes, 73 stars, all
+  embeddings.
+- ✅ Tests on Linux / macOS / Windows × Python 3.11 / 3.12 (`.github/workflows/tests.yml`); `tests/data/` was
+  git-ignored by mistake (the `data/` rule) and is now tracked.
+- ✅ The app window (`app.py`, ahead of R3/R7): pywebview, server in the same process on a free port;
+  `web/desktop.js` sends own pages "in a new tab" to new windows, other links to the system browser, downloads
+  to a Save dialog. `psort` without a command opens it. Dev install on Linux: conda `pygobject` + `gtk3` in the
+  psort env, WebKitGTK typelibs from the system (`scripts/psort-app.sh` sets `GI_TYPELIB_PATH`); conda's
+  gdk-pixbuf reads no SVG, so the window icon is `logo.png`. Exit with `os._exit` (a normal exit can crash in
+  GTK while the server thread runs).
+- ⏳ Background jobs with progress (fetch / embed / train without blocking requests).
+- Schema 4 cannot be opened by the code on `main` (schema 3): run R2 code only on copies until it is merged.

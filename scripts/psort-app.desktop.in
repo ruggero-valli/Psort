@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Psort App
+Comment=Sort today's arXiv astro-ph papers by your interests
+Exec=@ROOT@/scripts/psort-app.sh
+Icon=@ROOT@/src/psort/web/logo.svg
+Terminal=false
+Categories=Science;Astronomy;
+StartupNotify=true

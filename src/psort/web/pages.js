@@ -61,6 +61,10 @@ async function busy(message, work) {
 
 /** Download a file made by the server (the indicator shows while it is being prepared). */
 async function download(url, message) {
+  if (inDesktopApp()) {                          // the app window has no downloads: a Save dialog instead
+    await busy(message, () => desktopSave(url));
+    return;
+  }
   await busy(message, async () => {
     const r = await fetch(url);
     if (!r.ok) throw new Error(await r.text());

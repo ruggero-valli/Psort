@@ -77,6 +77,13 @@ def build_world(con, seed=0):
 
 
 @pytest.fixture(autouse=True)
+def own_data_dir(tmp_path, monkeypatch):
+    """No test may touch the user's data folder."""
+    monkeypatch.setenv("PSORT_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("PSORT_TEST", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def no_models(monkeypatch):
     """No test may load a language model."""
     def refuse(name):
@@ -106,7 +113,7 @@ def client(world, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
     from psort import fetch, server
-    cfg = {**server.CFG, "data": {"db": str(tmp_path / "t.sqlite")}, "test_mode": False,
+    cfg = {**server.CFG, "data": {"dir": str(tmp_path), "db": str(tmp_path / "t.sqlite")}, "test_mode": False,
            "ranking": {"explore_every": 10}}
     monkeypatch.setattr(server, "CFG", cfg)
     monkeypatch.setattr(server, "MODEL_FILE", tmp_path / "t_model.npz")

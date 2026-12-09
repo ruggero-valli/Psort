@@ -99,7 +99,7 @@ jobs:
         run: |
           import glob, os, pathlib, tempfile
           tmp = pathlib.Path(tempfile.gettempdir())
-          logs = [tmp / "psort-selftest.txt", *map(pathlib.Path, glob.glob(str(tmp / "psort-selftest-*" / "*.log")))]
+          logs = [tmp / "psort-selftest.txt", tmp / "psort-selftest.log", *map(pathlib.Path, glob.glob(str(tmp / "psort-selftest-*" / "*.log")))]
           home = pathlib.Path.home()
           logs += [home / "AppData/Local/Psort/psort.log"]
           for f in logs:

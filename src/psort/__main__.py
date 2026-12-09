@@ -193,7 +193,12 @@ def cmd_stats(con, cfg, a):
 
 
 def main(argv=None):
-    if sys.stdout is None:          # no console (the Windows app): messages and errors go to a log file
+    if "--selftest" in (sys.argv[1:] if argv is None else argv):   # keep everything it prints, on every OS
+        import tempfile
+        sys.stdout = sys.stderr = open(Path(tempfile.gettempdir()) / "psort-selftest.log", "w",
+                                       encoding="utf-8", buffering=1)
+        print(f"psort {sys.argv!r} python {sys.version} executable {sys.executable}")
+    elif sys.stdout is None:          # no console (the Windows app): messages and errors go to a log file
         log = Path(os.environ.get(paths.ENV) or paths.default_data_dir())
         log.mkdir(parents=True, exist_ok=True)
         sys.stdout = sys.stderr = open(log / "psort.log", "a", encoding="utf-8", buffering=1)

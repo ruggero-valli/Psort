@@ -5,7 +5,7 @@ Download the installer for your computer from the
 
 | Computer | File |
 |---|---|
-| Mac with Apple Silicon (M1 or later) | `Psort-<version>.dmg` |
+| Mac with Apple Silicon (M1 or later), macOS 14 Sonoma or later | `Psort-<version>.dmg` |
 | Windows 10 or 11 | `Psort-<version>.msi` |
 | Ubuntu 24.04, Debian 13 or similar | `psort_<version>-1~ubuntu-noble_amd64.deb` |
 

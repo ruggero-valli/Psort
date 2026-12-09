@@ -46,6 +46,9 @@ the data format may still change (the database is migrated automatically, after 
 - **Update check**: the start screen says when a newer Psort is on GitHub (at most once a day; can be switched
   off in Settings).
 - The version and the categories are shown on the start screen; `?` in the top bar opens the user guide.
+- **Installers** for macOS (Apple Silicon, macOS 14 or later), Windows and Linux (.deb), built with Briefcase.
+- **User guide** at <https://ruggero-valli.github.io/Psort/>: install, first start, every day, the other pages,
+  how Psort learns, your data and privacy, questions and problems.
 - `psort --selftest`: opens the window on an empty data folder, checks the pages and libraries, writes the
   result to `psort-selftest.txt` in the temporary folder (used to test the installers).
 

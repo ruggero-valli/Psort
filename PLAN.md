@@ -107,12 +107,18 @@ stays on by default.
 - **License:** MIT (KaTeX, vendored, is MIT). The two models are redistributed converted to ONNX on the GitHub
   release `models-1`, with their licenses and credits in the release notes (SPECTER2 Apache-2.0, bge MIT).
 - **Repository:** public on GitHub; installers on GitHub Releases; no PyPI.
-- **Versioning:** SemVer, `0.x` until the data format settles; version from the git tag (`vX.Y.Z`), shown in the
-  app. Separate internal versions: DB schema (`user_version`) and model (`learn.VERSION`, retrain on mismatch).
-- **Distribution:** installers built by GitHub Actions on each tag with BeeWare Briefcase (fallback:
-  PyInstaller): `.dmg`, `.msi`, `.deb` (AppImage optional). Unsigned: the install guide explains Gatekeeper
-  (Privacy & Security → "Open Anyway") and SmartScreen ("More info → Run anyway"). The app checks GitHub Releases
-  at start and says when an update exists.
+- **Versioning:** SemVer, `0.x` until the data format settles. The version is `psort.__version__` (`X.Y.Z.devN`
+  between releases), equal to `[tool.briefcase] version` and to the tag `vX.Y.Z` (both checked); shown on the
+  start screen and in Settings. Separate internal versions: DB schema (`user_version`) and model (`learn.VERSION`, retrain on mismatch).
+- **Distribution:** installers built with BeeWare Briefcase by `.github/workflows/release.yml`: `.dmg` (Apple
+  Silicon, macOS ≥ 14, as onnxruntime's wheels), `.msi` (per user, no admin), `.deb` (Ubuntu 24.04; system
+  Python, WebKitGTK from apt). Each is installed and run with `--selftest` in CI. On a tag the workflow makes a
+  draft release with the CHANGELOG section; publishing it is a manual step. Unsigned: the install guide explains
+  Gatekeeper (Privacy & Security → "Open Anyway") and SmartScreen ("More info → Run anyway"). The start screen
+  says when GitHub has a newer release (`updates.py`, once a day, can be switched off).
+- **Docs:** user guide in `docs/` (MkDocs Material), published to GitHub Pages by `.github/workflows/docs.yml`
+  (<https://ruggero-valli.github.io/Psort/>, redirected to the owner's custom domain). `?` in the top bar opens
+  the guide at the current page's section.
 - **Own window:** pywebview (WebKit / WebView2 / WebKitGTK) with the server in the same process; own pages open
   in the same window, other links in the system browser, downloads through a Save dialog. The browser stays for
   development (`./run.sh`).
@@ -147,9 +153,7 @@ tests/
 
 | # | Phase | Left to do |
 |---|---|---|
-| R1 ◐ | Packaging prototype (`prototype/`, `.github/workflows/r1-prototype.yml`) | Windows `.msi` by hand (SmartScreen, link opening); check the Psort logo on the next Mac build |
-| R6 | Docs | user guide (MkDocs on GitHub Pages): install, first run, tiers, reading list, search, exploration, stats, training data, backup, privacy, FAQ; in-app `?` help |
-| R7 | Release 0.1.0 | Psort itself built into installers (from the R1 prototype), update check, 2–3 friends as beta, feedback through GitHub issues |
+| R7 ◐ | Release 0.1.0 | install the CI-built installers by hand on Windows (SmartScreen, link opening, Save dialog) and Mac (Gatekeeper, logo); set `__version__ = "0.1.0"`, tag `v0.1.0`, publish the draft release; 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
 
 Development caveat: the browser launcher (`install-desktop.sh --browser`) restarts the server when the code

@@ -1,102 +1,137 @@
 """Text embeddings, cached in the `embeddings` table (float16).
 
-Models:
+Models (exported to ONNX by scripts/export_onnx.py, run with onnxruntime on the CPU; no torch):
   specter2 — allenai/specter2_base + "proximity" adapter. Paper <-> paper similarity
              (trained on citations). Input: title [SEP] abstract. CLS token, 768-d.
   bge      — BAAI/bge-base-en-v1.5. Short query <-> paper retrieval (search, keywords).
-             Queries get bge's retrieval instruction prefix. 768-d, L2-normalised.
+             Queries get bge's retrieval instruction prefix. CLS token, 768-d, L2-normalised.
+The model files are downloaded once into paths.models_dir() (MODEL_FILES: URL, size, SHA-256).
 """
+import hashlib
 import time
+import urllib.request
 
 import numpy as np
 
+from . import paths
+
 MODELS = ("specter2", "bge")
-BGE_NAME = "BAAI/bge-base-en-v1.5"
+
+
+def active_models(cfg=None):
+    """The models in use: bge always (search and keywords need it), SPECTER2 unless switched off
+    (setting embedding.specter2)."""
+    use_specter = (cfg or {}).get("embedding", {}).get("specter2", True)
+    return MODELS if use_specter else ("bge",)
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
-SPECTER_BASE = "allenai/specter2_base"
-SPECTER_ADAPTER = "allenai/specter2"
+MAX_TOKENS = 512
+RELEASE = "https://github.com/ruggero-valli/Psort/releases/download/models-1"
+# {model: {file: (size in bytes, sha256)}}; the files are RELEASE/<model>-<file> (scripts/export_onnx.py)
+MODEL_FILES = {
+    "specter2": {
+        "model.onnx": (221102423, "e4ae8bf7f1ffd062c613cd9ee310d1e74a948ab753adae5c80686aafc26b9bbb"),
+        "tokenizer.json": (716830, "fcd3fffca5d8fcc0d5863406f5f491293c1e4658ed503f424a30324b70533c0d"),
+    },
+    "bge": {
+        "model.onnx": (218178283, "bddbcbc806a33a2ae320eff370a68b8ed0ddbdfb21fa465e452ff10ea866556d"),
+        "tokenizer.json": (711396, "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"),
+    },
+}
 
 _loaded = {}
 
 
-def _local(repo):
-    """The model's folder in the Hugging Face cache, or the repo name if it has not been downloaded yet.
-    Loading from the folder never touches the network (by name, the libraries first ask huggingface.co
-    for updates, which takes a minute on a bad connection)."""
-    from huggingface_hub import snapshot_download
-    try:
-        return snapshot_download(repo, local_files_only=True)
-    except Exception:
-        return repo
+class ModelUnavailable(RuntimeError):
+    pass
 
 
-def device():
-    import torch
-    return "cuda" if torch.cuda.is_available() else "cpu"
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
-class Specter2:
-    def __init__(self):
-        import logging
-        import torch
-        # spurious "adapters available but none are activated" warning on every forward pass
-        logging.getLogger("adapters.model_mixin").setLevel(logging.ERROR)
-        logging.getLogger("adapters").setLevel(logging.ERROR)
-        from adapters import AutoAdapterModel
-        from transformers import AutoTokenizer
-        self.torch = torch
-        base, adapter = _local(SPECTER_BASE), _local(SPECTER_ADAPTER)
-        self.tok = AutoTokenizer.from_pretrained(base)
-        self.model = AutoAdapterModel.from_pretrained(base)
-        self.model.load_adapter(adapter, source=None if adapter != SPECTER_ADAPTER else "hf",
-                                load_as="proximity", set_active=True)
-        self.dev = device()
-        self.model.to(self.dev).eval()
-        if self.dev == "cuda":
-            self.model.half()
-
-    def encode(self, texts, batch_size=32):
-        out = []
-        with self.torch.inference_mode():
-            for i in range(0, len(texts), batch_size):
-                enc = self.tok(texts[i:i + batch_size], padding=True, truncation=True,
-                               max_length=512, return_tensors="pt", return_token_type_ids=False)
-                enc = {k: v.to(self.dev) for k, v in enc.items()}
-                cls = self.model(**enc).last_hidden_state[:, 0, :].float()
-                out.append(cls.cpu().numpy())
-        return np.concatenate(out) if out else np.zeros((0, 768), np.float32)
+def ensure_files(name, progress=None):
+    """The model's folder, after downloading the files that are missing (checked by size and SHA-256).
+    progress(done_mb, total_mb) while downloading."""
+    folder = paths.models_dir() / name
+    folder.mkdir(parents=True, exist_ok=True)
+    files = MODEL_FILES.get(name, {})
+    missing = {f: v for f, v in files.items()
+               if not (folder / f).exists() or (folder / f).stat().st_size != v[0]}
+    total, done = sum(v[0] for v in missing.values()), 0
+    for fname, (size, sha) in missing.items():
+        part = folder / (fname + ".part")
+        try:
+            with urllib.request.urlopen(f"{RELEASE}/{name}-{fname}", timeout=60) as r, open(part, "wb") as out:
+                while block := r.read(1 << 20):
+                    out.write(block)
+                    done += len(block)
+                    if progress:
+                        progress(done // 1_000_000, total // 1_000_000)
+        except OSError as e:
+            part.unlink(missing_ok=True)
+            raise ModelUnavailable(f"could not download the {name} model ({e}); check the internet connection")
+        if _sha256(part) != sha:
+            part.unlink()
+            raise ModelUnavailable(f"the downloaded {name} model is damaged; please try again")
+        part.replace(folder / fname)
+    if not (folder / "model.onnx").exists():
+        raise ModelUnavailable(f"the {name} model is missing in {folder}")
+    return folder
 
 
-class Bge:
-    def __init__(self):
-        from sentence_transformers import SentenceTransformer
-        self.model = SentenceTransformer(_local(BGE_NAME), device=device())
-        if device() == "cuda":
-            self.model.half()
+class OnnxEncoder:
+    """A BERT-type model in ONNX: texts -> CLS vectors (float32, 768-d)."""
 
-    def encode(self, texts, batch_size=64, query=False):
+    def __init__(self, name, folder):
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+        self.name = name
+        self.tok = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self.tok.enable_truncation(MAX_TOKENS)
+        self.tok.no_padding()
+        self.session = ort.InferenceSession(str(folder / "model.onnx"), providers=["CPUExecutionProvider"])
+
+    def encode(self, texts, batch_size=16, query=False):
         if query:
             texts = [BGE_QUERY_PREFIX + t for t in texts]
-        return self.model.encode(texts, batch_size=batch_size, normalize_embeddings=True,
-                                 convert_to_numpy=True, show_progress_bar=False).astype(np.float32)
+        enc = self.tok.encode_batch(list(texts))
+        out = np.zeros((len(enc), 768), np.float32)
+        order = np.argsort([len(e.ids) for e in enc], kind="stable")   # similar lengths: little padding
+        for i in range(0, len(order), batch_size):
+            idx = order[i:i + batch_size]
+            width = max(len(enc[j].ids) for j in idx)
+            ids = np.zeros((len(idx), width), np.int64)
+            mask = np.zeros((len(idx), width), np.int64)
+            for k, j in enumerate(idx):
+                n = len(enc[j].ids)
+                ids[k, :n], mask[k, :n] = enc[j].ids, 1
+            out[idx] = self.session.run(None, {"input_ids": ids, "attention_mask": mask})[0]
+        if self.name == "bge":
+            out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+        return out
 
 
-def get_model(name):
+def get_model(name, progress=None):
     if name not in _loaded:
-        _loaded[name] = {"specter2": Specter2, "bge": Bge}[name]()
+        _loaded[name] = OnnxEncoder(name, ensure_files(name, progress))
     return _loaded[name]
 
 
 def paper_text(name, title, abstract):
     abstract = abstract or ""
     if name == "specter2":
-        sep = get_model("specter2").tok.sep_token
-        return f"{title}{sep}{abstract}"
+        return f"{title}[SEP]{abstract}"
     return f"{title}. {abstract}".strip()
 
 
 def embed_missing(con, names=MODELS, chunk=512, progress=None):
-    """Embed every paper that has no cached vector for the given models. Returns {model: (n, seconds)}."""
+    """Embed every paper that has no cached vector for the given models. Returns {model: (n, seconds)}.
+    progress(stage, done, total): "Computing embeddings (<model>)" in papers, or "Downloading the <model>
+    model (MB)"."""
     report = {}
     for name in names:
         rows = con.execute(
@@ -105,9 +140,11 @@ def embed_missing(con, names=MODELS, chunk=512, progress=None):
         if not rows:
             report[name] = (0, 0.0)
             continue
+        stage = f"Computing embeddings ({name})"
         if progress:
-            progress(name, 0, len(rows))           # (loading the model can take a few seconds)
-        model = get_model(name)
+            progress(stage, 0, len(rows))          # (loading the model can take a few seconds)
+        model = get_model(name, progress and (lambda mb, total: progress(f"Downloading the {name} model (MB)",
+                                                                          mb, total)))
         t0 = time.time()
         for i in range(0, len(rows), chunk):
             part = rows[i:i + chunk]
@@ -116,7 +153,7 @@ def embed_missing(con, names=MODELS, chunk=512, progress=None):
                             [(r["id"], name, v.astype(np.float16).tobytes()) for r, v in zip(part, vecs)])
             con.commit()
             if progress:
-                progress(name, min(i + chunk, len(rows)), len(rows))
+                progress(stage, min(i + chunk, len(rows)), len(rows))
         report[name] = (len(rows), time.time() - t0)
     return report
 

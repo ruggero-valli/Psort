@@ -34,3 +34,12 @@ def db_path(folder=None):
 def test_dir(folder=None):
     """The sandbox of `serve --test`: a copy of the database inside the data folder."""
     return Path(folder or data_dir()) / "test"
+
+
+MODELS_ENV = "PSORT_MODELS_DIR"
+
+
+def models_dir():
+    """The language models (downloaded once): shared by all data folders, so `--data-dir` and the test
+    sandbox do not download them again. PSORT_MODELS_DIR chooses another folder."""
+    return Path(os.environ.get(MODELS_ENV) or default_data_dir() / "models").expanduser().resolve()

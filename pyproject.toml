@@ -1,5 +1,5 @@
 # Package metadata. Development uses the conda env (environment.yml) and ./run.sh; the installers for
-# Mac / Windows / Linux come later in the release plan (PLAN.md §3–4), which also replaces torch by ONNX Runtime.
+# Mac / Windows / Linux come later in the release plan (PLAN.md §3–4).
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -19,18 +19,22 @@ dependencies = [
     "scikit-learn",
     "fastapi",
     "uvicorn",
+    "onnxruntime",                       # the language models (downloaded on first use), on the CPU
+    "tokenizers",
     "pywebview>=5",                      # the app window (Linux also needs PyGObject + WebKitGTK)
     "tzdata; sys_platform == 'win32'",   # Windows has no time zone database (arXiv's schedule is New York time)
 ]
 
 [project.optional-dependencies]
-# The language models (computing embeddings). Everything else, the tests included, runs without them.
-embed = [
+# Only for the developer: exporting the language models to ONNX (scripts/export_onnx.py).
+export = [
     "torch",
-    "sentence-transformers",
+    "transformers",
     "adapters",              # SPECTER2 proximity adapter
+    "onnx",
+    "onnxscript",
 ]
-test = ["pytest", "httpx"]
+test = ["pytest", "httpx", "onnx"]
 
 [project.scripts]
 psort = "psort.__main__:main"

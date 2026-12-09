@@ -25,6 +25,10 @@ the data format may still change (the database is migrated automatically, after 
 - **Progress** while a new list is prepared, a bibliography imported or the model retrained: the stage
   (fetching from arXiv, computing embeddings, training, ranking) with counts and a bar. These run in the
   background, so Psort keeps answering meanwhile (an import used to hold up everything else).
+- **No PyTorch**: the language models run with ONNX Runtime on the processor and are downloaded once (about
+  440 MB) on first use, with a progress bar. The embeddings are the same as before, so nothing is recomputed.
+- **SPECTER2 can be switched off** (Training data page): bge alone, half the download, twice as fast; best once
+  you have rated a few hundred papers.
 - Unit tests (offline, no language models), run on Linux, macOS and Windows.
 - **Data folder per user** (`~/.local/share/psort`, `~/Library/Application Support/Psort`, `%LOCALAPPDATA%\Psort`),
   or any folder with `--data-dir` / `PSORT_DATA_DIR`. `psort restore` also takes a `psort.sqlite`, to move a

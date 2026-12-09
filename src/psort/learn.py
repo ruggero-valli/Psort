@@ -36,7 +36,7 @@ STAR = 4                                  # tier of a starred paper; votes are t
 GAIN = {1: 0.0, 2: 1.0, 3: 3.0, 4: 7.0}   # 2^(tier − 1) − 1
 CENTER = 2                                # "neutral": author-vote features are tiers relative to it
 K = 20
-N_KNN, N_AUTH = 2, 6
+N_AUTH = 6
 VERSION = "m6"
 
 DEFAULTS = {"C": 0.1, "half_life_long_days": 730, "half_life_short_days": 60, "short_weight": 0.5}
@@ -131,24 +131,27 @@ class Featurizer:
 
     `votes` ({paper_id: (target, created_at)}) feeds the author-vote features; a paper's own vote is
     always left out (leave-one-out), so the feature never contains the paper's own label.
+    Columns: one library-kNN similarity per model, the author features, then each model's embedding.
     """
 
-    def __init__(self, con, votes=None, half_life_days=730):
+    def __init__(self, con, votes=None, half_life_days=730, models=embed.MODELS):
         self.con = con
+        self.models = tuple(models)
         lib = [r[0] for r in con.execute("SELECT DISTINCT paper_id FROM active_library")]
         self.ref = {}
-        for m in ("specter2", "bge"):
+        for m in self.models:
             got, mat = embed.load(con, m, lib)
             self.ref[m] = (got, {pid: j for j, pid in enumerate(got)}, _unit(mat))
         self.lib_counts, self.lib_keys = A.library_counts(con)
         self.half_life = half_life_days
         self.set_votes(vote_targets(con) if votes is None else votes)
-        self.n_scalar = N_KNN + N_AUTH
-        self.groups = {"knn": list(range(0, N_KNN)),
-                       "authors": list(range(N_KNN, N_KNN + N_AUTH)),
-                       "specter2": list(range(self.n_scalar, self.n_scalar + 768)),
-                       "bge": list(range(self.n_scalar + 768, self.n_scalar + 1536))}
-        self.width = self.n_scalar + 1536
+        n_knn = len(self.models)
+        self.n_scalar = n_knn + N_AUTH
+        self.groups = {"knn": list(range(0, n_knn)), "authors": list(range(n_knn, self.n_scalar))}
+        for k, m in enumerate(self.models):
+            start = self.n_scalar + 768 * k
+            self.groups[m] = list(range(start, start + 768))
+        self.width = self.n_scalar + 768 * n_knn
 
     def set_votes(self, votes):
         """Index voted papers by author: key -> [(paper_id, target, weight)]."""
@@ -204,7 +207,7 @@ class Featurizer:
     def __call__(self, ids):
         ids = list(ids)
         mats = {}
-        for m in ("specter2", "bge"):
+        for m in self.models:
             got, mat = embed.load(self.con, m, ids)
             assert got == ids, "missing embeddings"
             mats[m] = _unit(mat)
@@ -213,20 +216,19 @@ class Featurizer:
             part = ids[i:i + 900]
             auth.update({pid: json.loads(a or "[]") for pid, a in self.con.execute(
                 f"SELECT id, authors FROM papers WHERE id IN ({','.join('?' * len(part))})", part)})
-        cols = [self._knn("specter2", ids, mats["specter2"])[:, None],
-                self._knn("bge", ids, mats["bge"])[:, None],
-                self.author_features(ids, [auth.get(pid, []) for pid in ids])]
-        cols += [mats["specter2"], mats["bge"]]
+        cols = [self._knn(m, ids, mats[m])[:, None] for m in self.models]
+        cols.append(self.author_features(ids, [auth.get(pid, []) for pid in ids]))
+        cols += [mats[m] for m in self.models]
         return np.hstack(cols).astype(np.float32)
 
     def keep(self, drop):
-        return [j for j in range(self.width) if not any(j in self.groups[g] for g in drop)]
+        return [j for j in range(self.width) if not any(j in self.groups.get(g, ()) for g in drop)]
 
 
-def library_score(F):
-    """Baseline without votes: similarity to the library (both kNN features, standardised)."""
+def library_score(F, n_knn):
+    """Baseline without votes: similarity to the library (the kNN features, standardised)."""
     z = lambda s: (s - s.mean()) / (s.std() or 1)
-    return z(F[:, 0]) + z(F[:, 1])
+    return sum(z(F[:, k]) for k in range(n_knn))
 
 
 # ------------------------------------------------------------------ model
@@ -272,7 +274,7 @@ def _auc(score, y):
     return roc_auc_score(y, score) if 0 < y.sum() < len(y) else float("nan")
 
 
-def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs=None):
+def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs=None, models=embed.MODELS):
     """Cross-validation over rated papers: learned model vs the library-similarity baseline.
 
     Metrics (on the papers held out in each fold):
@@ -284,6 +286,7 @@ def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs
       tier_rho     Spearman correlation between score and tier
       pair_acc     share of held-out pairs in the right order
     `drop`: feature groups to leave out ("knn", "authors", "specter2", "bge").
+    `models`: the embedding models the features use (as with the setting embedding.specter2).
     `pairs`: training pairs [(better, worse, when, weight)] to use instead of the tier pairs (to compare
     labelling schemes; held-out metrics still use the tiers). Author-vote features use training-fold
     labels only.
@@ -296,14 +299,14 @@ def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs
     targets = vote_targets(con, lab)
     rated = sorted(tier)
     stars = {pid for pid, t in tier.items() if t == STAR}
-    fz = Featurizer(con, votes={})
+    fz = Featurizer(con, votes={}, models=models)
     lids = list(lab)
     members = {lid: [r[0] for r in con.execute("SELECT paper_id FROM list_items WHERE list_id = ?", (lid,))]
                for lid in lids}
     ids = sorted(set(rated) | {pid for m in members.values() for pid in m} | {p for pr in pairs for p in pr[:2]})
     index = {pid: i for i, pid in enumerate(ids)}
     F0 = fz(ids)
-    base_score = library_score(F0)
+    base_score = library_score(F0, len(fz.models))
     keep = fz.keep(drop)
     w_all = pair_weights(pairs, settings()["half_life_long_days"])
     list_of = {pid: lid for lid, items in lab.items() for pid in items}
@@ -389,12 +392,13 @@ def training_signature(con):
 def train(con, path, cfg=None, log=print):
     """Train the long- and short-memory models on all labels and save them. None if there are no pairs."""
     s = settings(cfg)
+    models = embed.active_models(cfg)
     lab = labels(con)
     pairs = all_pairs(con, lab)
     if not pairs:
         return None
     t0 = time.time()
-    fz = Featurizer(con, votes=vote_targets(con, lab), half_life_days=s["half_life_long_days"])
+    fz = Featurizer(con, votes=vote_targets(con, lab), half_life_days=s["half_life_long_days"], models=models)
     ids = sorted({p[0] for p in pairs} | {p[1] for p in pairs})
     sample = [r[0] for r in con.execute("SELECT id FROM papers WHERE origin = 'arxiv' ORDER BY id LIMIT 3000")]
     scaler = Scaler(fz(sample), fz.n_scalar)
@@ -404,7 +408,8 @@ def train(con, path, cfg=None, log=print):
     coef_short = fit(Xd, pair_weights(pairs, s["half_life_short_days"]), s["C"])
     meta = {"created": _now().isoformat(timespec="seconds"),
             "n_votes": sum(len(v) for v in lab.values()), "n_pairs": len(pairs),
-            "settings": s, "n_scalar": fz.n_scalar, "version": VERSION, "signature": training_signature(con)}
+            "settings": s, "n_scalar": fz.n_scalar, "models": list(models), "version": VERSION,
+            "signature": training_signature(con)}
     np.savez(path, coef_long=coef_long, coef_short=coef_short, mu=scaler.mu, sd=scaler.sd, meta=json.dumps(meta))
     log(f"model saved to {path}: {meta['n_votes']} rated papers, {len(pairs)} pairs, {time.time() - t0:.1f} s")
     return meta
@@ -418,10 +423,12 @@ class Model:
         self.meta = json.loads(str(z["meta"]))
         self.version = f"{VERSION}-{self.meta['created']}"
         self.short_weight = self.meta["settings"]["short_weight"]
+        self.models = tuple(self.meta.get("models", embed.MODELS))
 
     def compatible(self, fz):
         """False if the feature layout or the labelling changed (then the model is retrained)."""
-        return fz.n_scalar == len(self.mu) and len(self.coef_long) == fz.width and self.meta.get("version") == VERSION
+        return (fz.models == self.models and fz.n_scalar == len(self.mu) and len(self.coef_long) == fz.width
+                and self.meta.get("version") == VERSION)
 
     def score(self, fz, ids):
         if not self.compatible(fz):
@@ -432,12 +439,12 @@ class Model:
         return (1 - self.short_weight) * (F @ self.coef_long) + self.short_weight * (F @ self.coef_short)
 
 
-def is_current(model, con):
-    """True if `model` was trained on the current labels and feature layout. A change of settings alone
-    (e.g. the half-lives) does not count: it takes effect at the next retraining."""
+def is_current(model, con, models=embed.MODELS):
+    """True if `model` was trained on the current labels, feature layout and embedding models. A change of
+    the other settings (e.g. the half-lives) does not count: it takes effect at the next retraining."""
     if model is None or model.meta.get("signature") != training_signature(con):
         return False
-    return model.compatible(Featurizer(con))
+    return model.compatible(Featurizer(con, models=models))
 
 
 def load_model(path):

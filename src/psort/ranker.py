@@ -43,13 +43,13 @@ def _reference_ids(con):
     return sorted(r[0] for r in rows)
 
 
-def _reference(con):
-    """Library embeddings, cached until the set of reference papers changes."""
+def _reference(con, models=embed.MODELS):
+    """Library embeddings, cached until the set of reference papers (or of models) changes."""
     ids = _reference_ids(con)
-    key = hash(tuple(ids))
+    key = hash((tuple(ids), tuple(models)))
     if _cache.get("ref_key") != key:
         ref = {}
-        for model in ("specter2", "bge"):
+        for model in models:
             got, mat = embed.load(con, model, ids)
             ref[model] = (got, _unit(mat))
         titles = dict(con.execute(
@@ -87,19 +87,19 @@ def _knn(C, R, ref_ids, cand_ids, k=K):
     return top.mean(axis=1), S.argmax(axis=1)
 
 
-def score(con, ids, learned=None):
+def score(con, ids, learned=None, models=embed.MODELS):
     """Return {paper_id: {"score": float, "why": {...}}} for the given candidate ids.
 
     With a `learned` model (learn.Model) the score is the model's; otherwise the cold-start score.
-    The "why" explanation is the same in both cases.
+    The "why" explanation is the same in both cases. `models`: the embedding models in use (bge always).
     """
     with _lock:
-        embed.embed_missing(con)  # papers fetched since the last embed
-        ref, titles = _reference(con)
+        embed.embed_missing(con, models)  # papers fetched since the last embed
+        ref, titles = _reference(con, models)
         kws, Q = _keywords(con)
         parts, nearest = [], None
         cand = {}
-        for model in ("specter2", "bge"):
+        for model in models:
             got, C = embed.load(con, model, ids)
             assert got == list(ids), "missing embeddings"
             C = _unit(C)
@@ -108,7 +108,7 @@ def score(con, ids, learned=None):
             parts.append(_z(s))
             if model == "bge":
                 nearest = [ref[model][0][j] if j >= 0 else None for j in near]
-        total = parts[0] + parts[1]
+        total = sum(parts)
         contrib = None
         if len(kws):
             S = cand["bge"] @ Q.T
@@ -118,7 +118,7 @@ def score(con, ids, learned=None):
             total = total + PRIOR_WEIGHT * _z(contrib.sum(axis=1))
         if learned is not None:
             from . import learn
-            total = learned.score(learn.Featurizer(con), ids)
+            total = learned.score(learn.Featurizer(con, models=learned.models), ids)
 
     lib_counts, lib_keys = A.library_counts(con)
     min_n = known_author_min(lib_counts)

@@ -12,11 +12,12 @@ dependencies:
   - httpx           # FastAPI's TestClient (tests only)
   - pygobject       # the app window: GTK bindings (WebKitGTK comes from the system: gir1.2-webkit2-4.x)
   - gtk3
+  - onnxruntime     # the language models, on the CPU
+  - tokenizers
+  - onnx            # tests (and exporting the models)
   - pip
   - pip:
-      # PyPI torch wheels for Linux bundle CUDA 12 (works with the installed NVIDIA driver)
-      - torch
-      - sentence-transformers
-      - adapters        # needed to load the SPECTER2 proximity adapter
       - pywebview
       - -e .            # psort itself, from src/
+      # Exporting the language models to ONNX (scripts/export_onnx.py, developer only) also needs
+      # `pip install -e ".[export]"` (torch, transformers, adapters).

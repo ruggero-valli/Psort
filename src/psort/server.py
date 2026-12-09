@@ -103,11 +103,11 @@ def create_list(c, kind, scored, date_from=None, date_to=None, query=None, explo
 
 
 def current_model(c, progress=jobs.no_progress):
-    """The learned model, retrained first if votes/stars changed since it was trained.
-    None while there are no votes (cold-start ranking)."""
+    """The learned model, retrained first if votes/stars or the embedding models changed since it was
+    trained. None while there are no votes (cold-start ranking)."""
     model = learn.load_model(MODEL_FILE)
     try:
-        stale = not learn.is_current(model, c)
+        stale = not learn.is_current(model, c, embed.active_models(CFG))
     except Exception:
         stale = True
     if stale:
@@ -144,8 +144,7 @@ class NewList(BaseModel):
 def embed_new(c, progress=jobs.no_progress):
     """Compute the missing embeddings (new papers, or all after restoring a backup without them)."""
     with ranker._lock:
-        embed.embed_missing(c, chunk=64, progress=lambda name, done, total:
-                            progress(f"Computing embeddings ({name})", done, total))
+        embed.embed_missing(c, embed.active_models(CFG), chunk=64, progress=progress)
 
 
 @app.post("/api/lists")
@@ -208,7 +207,7 @@ def make_list(req, progress=jobs.no_progress):
         model = None
         warnings.append(f"learned model unavailable ({e}); using the cold-start ranking")
     progress("Ranking", 0, len(ids))
-    scored = ranker.score(c, ids, model)
+    scored = ranker.score(c, ids, model, embed.active_models(CFG))
     lid = create_list(c, "daily", scored, min(days), max(days),
                       explore_every=CFG.get("ranking", {}).get("explore_every", 10),
                       version=model.version if model else ranker.MODEL_VERSION)
@@ -480,7 +479,7 @@ def training():
     model = learn.load_model(MODEL_FILE)
     return {"lists": lists, "imports": imps,
             "model": model.meta | {"version": model.version} if model else None,
-            "stale": not learn.is_current(model, c),
+            "stale": not learn.is_current(model, c, embed.active_models(CFG)),
             "n_pairs_now": len(learn.all_pairs(c, used)),
             "library_active": c.execute("SELECT COUNT(DISTINCT paper_id) FROM active_library").fetchone()[0],
             "backup": backup_estimate(c)}

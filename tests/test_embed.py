@@ -1,0 +1,123 @@
+"""The ONNX encoder and the model download, with a tiny stand-in model (no real language model).
+
+The stand-in "model" maps each token to a fixed 768-d vector and returns the vector of the first token
+([CLS]) plus the mean of the token vectors, so different texts give different vectors.
+"""
+import hashlib
+
+import numpy as np
+import pytest
+
+from psort import embed
+
+onnx = pytest.importorskip("onnx")
+from onnx import TensorProto, helper  # noqa: E402
+
+VOCAB = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "binary", "stars", "mass", "transfer", "galaxy", "clusters",
+         "represent", "this", "sentence", "for", "searching", "relevant", "passages", ":", "."]
+
+
+def tiny_model(path):
+    rng = np.random.default_rng(1)
+    table = rng.normal(size=(len(VOCAB), 768)).astype(np.float32)
+    nodes = [
+        helper.make_node("Gather", ["table", "input_ids"], ["tok"]),                      # B, L, 768
+        helper.make_node("Cast", ["attention_mask"], ["m"], to=TensorProto.FLOAT),
+        helper.make_node("Unsqueeze", ["m", "axis2"], ["m3"]),
+        helper.make_node("Mul", ["tok", "m3"], ["masked"]),
+        helper.make_node("ReduceSum", ["masked", "axis1"], ["sum"], keepdims=0),
+        helper.make_node("ReduceSum", ["m", "axis1"], ["count"], keepdims=1),
+        helper.make_node("Div", ["sum", "count"], ["mean"]),
+        helper.make_node("Gather", ["tok", "zero"], ["first"], axis=1),
+        helper.make_node("Add", ["first", "mean"], ["cls"]),
+    ]
+    graph = helper.make_graph(
+        nodes, "tiny",
+        [helper.make_tensor_value_info("input_ids", TensorProto.INT64, ["b", "l"]),
+         helper.make_tensor_value_info("attention_mask", TensorProto.INT64, ["b", "l"])],
+        [helper.make_tensor_value_info("cls", TensorProto.FLOAT, ["b", 768])],
+        [helper.make_tensor("table", TensorProto.FLOAT, table.shape, table.flatten()),
+         helper.make_tensor("axis1", TensorProto.INT64, [1], [1]),
+         helper.make_tensor("axis2", TensorProto.INT64, [1], [2]),
+         helper.make_tensor("zero", TensorProto.INT64, [], [0])])
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)]), path)
+
+
+def tiny_tokenizer(path):
+    from tokenizers import Tokenizer, models, pre_tokenizers, processors
+    tok = Tokenizer(models.WordLevel({w: i for i, w in enumerate(VOCAB)}, unk_token="[UNK]"))
+    tok.pre_tokenizer = pre_tokenizers.BertPreTokenizer()
+    tok.add_special_tokens(["[PAD]", "[UNK]", "[CLS]", "[SEP]"])
+    tok.post_processor = processors.TemplateProcessing(single="[CLS] $A [SEP]", special_tokens=[("[CLS]", 2), ("[SEP]", 3)])
+    tok.save(str(path))
+
+
+@pytest.fixture
+def release(tmp_path, monkeypatch):
+    """A local stand-in for the GitHub release, and an empty models folder."""
+    rel = tmp_path / "release"
+    rel.mkdir()
+    files = {}
+    for name in embed.MODELS:
+        tiny_model(rel / f"{name}-model.onnx")
+        tiny_tokenizer(rel / f"{name}-tokenizer.json")
+        files[name] = {f: ((rel / f"{name}-{f}").stat().st_size,
+                           hashlib.sha256((rel / f"{name}-{f}").read_bytes()).hexdigest())
+                       for f in ("model.onnx", "tokenizer.json")}
+    monkeypatch.setattr(embed, "RELEASE", rel.as_uri())
+    monkeypatch.setattr(embed, "MODEL_FILES", files)
+    monkeypatch.setenv("PSORT_MODELS_DIR", str(tmp_path / "models"))
+    monkeypatch.setattr(embed, "_loaded", {})
+    return rel
+
+
+def test_download_checks_and_encodes(release, tmp_path, monkeypatch):
+    seen = []
+    folder = embed.ensure_files("bge", progress=lambda d, t: seen.append((d, t)))
+    assert sorted(p.name for p in folder.iterdir()) == ["model.onnx", "tokenizer.json"]
+    assert seen and seen[-1][0] == seen[-1][1]
+    enc = embed.OnnxEncoder("bge", folder)
+    texts = ["binary stars", "galaxy clusters mass transfer binary stars", "mass transfer"]
+    X = enc.encode(texts, batch_size=2)                         # sorted by length, then put back in order
+    one_by_one = np.stack([enc.encode([t])[0] for t in texts])
+    assert np.allclose(X, one_by_one, atol=1e-5)
+    assert np.allclose(np.linalg.norm(X, axis=1), 1, atol=1e-5)                  # bge is normalised
+    assert not np.allclose(enc.encode(["stars"], query=True), enc.encode(["stars"]))   # query prefix
+    s = embed.OnnxEncoder("specter2", embed.ensure_files("specter2"))
+    assert not np.allclose(np.linalg.norm(s.encode(texts), axis=1), 1)                # specter2 is not
+
+
+def test_files_are_downloaded_once_and_verified(release, tmp_path):
+    folder = embed.ensure_files("specter2")
+    stamp = (folder / "model.onnx").stat().st_mtime_ns
+    embed.ensure_files("specter2")
+    assert (folder / "model.onnx").stat().st_mtime_ns == stamp                # present: not downloaded again
+    (folder / "model.onnx").write_bytes(b"truncated")                        # wrong size: downloaded again
+    embed.ensure_files("specter2")
+    assert (folder / "model.onnx").stat().st_size == embed.MODEL_FILES["specter2"]["model.onnx"][0]
+
+
+def test_damaged_or_unreachable_download(release, tmp_path, monkeypatch):
+    size, _ = embed.MODEL_FILES["bge"]["tokenizer.json"]
+    monkeypatch.setitem(embed.MODEL_FILES["bge"], "tokenizer.json", (size, "0" * 64))
+    with pytest.raises(embed.ModelUnavailable, match="damaged"):
+        embed.ensure_files("bge")
+    assert not list((tmp_path / "models" / "bge").glob("*.part"))
+    monkeypatch.setattr(embed, "RELEASE", (tmp_path / "nowhere").as_uri())
+    with pytest.raises(embed.ModelUnavailable, match="could not download"):
+        embed.ensure_files("specter2")
+
+
+def test_embed_missing_with_the_stand_in(release, con, monkeypatch):
+    from psort import db
+    for k, title in enumerate(["Binary stars", "Galaxy clusters", "Mass transfer"]):
+        db.upsert_paper(con, {"id": f"2612.0000{k}", "title": title, "abstract": "binary stars .", "authors": ["A. B."],
+                              "origin": "arxiv"})
+    monkeypatch.setattr(embed, "get_model", lambda name, progress=None: embed.OnnxEncoder(name, embed.ensure_files(name, progress)))
+    stages = []
+    rep = embed.embed_missing(con, progress=lambda s, d, t: stages.append(s))
+    assert {m: n for m, (n, _) in rep.items()} == {"specter2": 3, "bge": 3}
+    assert "Downloading the specter2 model (MB)" in stages and "Computing embeddings (bge)" in stages
+    ids, mat = embed.load(con, "bge")
+    assert len(ids) == 3 and mat.shape == (3, 768)
+    assert embed.embed_missing(con)["bge"][0] == 0                            # nothing left to do

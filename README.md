@@ -64,7 +64,7 @@ In the paper view:
 - `s` or ☆ next to the title toggles "to read" without moving on.
 - The search box in the top bar filters the current list (× cancels it); "Psort" in the top bar goes home.
 
-The other pages open in their own windows:
+The other pages (links in the top bar):
 
 - **Reading list**: your starred papers. Select some and "Mark as read" (they still count as "to read" for
   learning) or "Remove star"; ⤓ exports them as BibTeX.
@@ -72,7 +72,12 @@ The other pages open in their own windows:
   training.
 - **Stats**: where the papers of each tier ended up in each list, so you can see whether the ranking improves.
 - **Training data**: switch whole lists or library imports on or off for training, retrain now, add a
-  bibliography, edit keywords, back up and restore, export all ratings as CSV.
+  bibliography, edit keywords, choose the language models, back up and restore, export all ratings as CSV.
+
+**Language models.** Psort compares papers with two language models, downloaded once the first time it needs
+them (about 440 MB; a progress bar shows it). They run on your computer's processor: preparing a day's list
+takes under a minute. On the Training data page you can switch off SPECTER2, the larger contribution to the
+ranking before you have rated many papers: Psort then downloads half as much and works twice as fast.
 
 ## Your data
 
@@ -105,9 +110,13 @@ psort export [FILE] [--no-embeddings]    # back up everything into one .psort fi
 psort restore FILE                       # replace all data with a .psort backup or a psort.sqlite
 psort embed                              # compute missing embeddings
 psort train                              # retrain the ranking model
-psort evaluate [--drop bge ...]          # learned model vs library similarity (cross-validated)
+psort evaluate [--drop bge ...] [--models bge]   # learned model vs library similarity (cross-validated)
 psort stats
 ```
+
+The language models are ONNX exports (`scripts/export_onnx.py`, needs `pip install -e ".[export]"`) hosted on
+the GitHub release `models-1`; Psort downloads them into `models/` in the default data folder
+(`$PSORT_MODELS_DIR` to change it).
 
 Settings: defaults in `src/psort/defaults.toml`; changed values are stored in the database
 (`GET` / `PUT /api/settings`). `./scripts/install-desktop.sh --browser` installs a launcher that runs the

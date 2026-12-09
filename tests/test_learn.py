@@ -199,3 +199,30 @@ def test_model_is_current_until_labels_change_not_settings(world, tmp_path):
     assert not learn.is_current(model, world.con)
     assert not learn.is_current(None, world.con)
     assert learn.settings()["half_life_short_days"] == 60
+
+
+def test_bge_only(world, tmp_path):
+    """embedding.specter2 = false: the features and the cold start use bge alone; switching retrains."""
+    from psort import embed, ranker
+    assert embed.active_models({"embedding": {"specter2": False}}) == ("bge",)
+    assert embed.active_models({}) == ("specter2", "bge")
+    world.con.execute("DELETE FROM embeddings WHERE model = 'specter2'")     # never computed in this mode
+    fz = learn.Featurizer(world.con, models=("bge",))
+    F = fz(world.arxiv)
+    assert F.shape == (len(world.arxiv), 1 + learn.N_AUTH + 768) and fz.groups["knn"] == [0]
+    lid = make_list(world.con, world.arxiv)
+    rate_world(world, lid)
+    cfg = {"embedding": {"specter2": False}}
+    path = tmp_path / "m.npz"
+    learn.train(world.con, path, cfg, log=lambda *a: None)
+    model = learn.load_model(path)
+    assert model.models == ("bge",) and learn.is_current(model, world.con, ("bge",))
+    assert not learn.is_current(model, world.con, embed.MODELS)                # SPECTER2 back on: retrain
+    scored = ranker.score(world.con, world.arxiv, model, ("bge",))
+    top = sorted(scored, key=lambda p: -scored[p]["score"])[:15]
+    assert len(set(top) & set(world.interesting)) >= 12
+    cold = ranker.score(world.con, world.arxiv, None, ("bge",))
+    top = sorted(cold, key=lambda p: -cold[p]["score"])[:15]
+    assert set(top) <= set(world.interesting)
+    r = learn.evaluate(world.con, Cs=(0.1,), folds=3, log=lambda *a: None, models=("bge",))
+    assert r["model"][0.1]["star_auc"] > 0.9

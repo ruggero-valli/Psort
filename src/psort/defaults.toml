@@ -10,6 +10,11 @@ user_agent = "psort/0.1 (personal arXiv paper sorter)"
 delay_seconds = 3.0        # arXiv asks for >= 3 s between API requests
 page_size = 500
 
+[embedding]
+# SPECTER2 (paper-to-paper similarity) in addition to bge (always used: search and keywords). Without it
+# the first start downloads half as much (~220 MB) and new papers are embedded twice as fast.
+specter2 = true
+
 [ranking]
 # Every N-th position of a daily list shows a paper drawn at random from much lower in the ranking
 # ("exploring"), so that votes also cover what the current model ranks low. 0 = off.

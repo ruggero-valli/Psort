@@ -43,6 +43,8 @@ def test_only_frequent_library_authors_are_named():
 
 def test_learned_model_replaces_cold_score(world):
     class Fixed:
+        models = ("specter2", "bge")
+
         def score(self, fz, ids):
             return np.arange(len(ids), dtype=float)
     scored = ranker.score(world.con, world.arxiv[:5], learned=Fixed())

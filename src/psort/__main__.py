@@ -86,12 +86,12 @@ def cmd_restore(con, cfg, a):
 def cmd_embed(con, cfg, a):
     from . import embed
 
-    def prog(name, done, total):
-        print(f"\r  {name}: {done}/{total}", end="", file=sys.stderr, flush=True)
+    def prog(stage, done, total):
+        print(f"\r  {stage}: {done}/{total}", end="", file=sys.stderr, flush=True)
         if done >= total:
             print(file=sys.stderr)
 
-    for name, (n, secs) in embed.embed_missing(con, progress=prog).items():
+    for name, (n, secs) in embed.embed_missing(con, embed.active_models(cfg), progress=prog).items():
         rate = f" ({n / secs:.0f} papers/s)" if n and secs else ""
         print(f"{name}: embedded {n} papers in {secs:.1f} s{rate}")
 
@@ -150,7 +150,10 @@ def cmd_train(con, cfg, a):
 
 def cmd_evaluate(con, cfg, a):
     from . import learn
-    r = learn.evaluate(con, drop=tuple(a.drop or ()))
+    from . import embed
+    models = tuple(a.models) if a.models else embed.active_models(cfg)
+    r = learn.evaluate(con, drop=tuple(a.drop or ()), models=models)
+    print(f"embedding models: {', '.join(models)}")
     fmt = lambda d: (f"stars in top 10 % {d['star_top10']:.2f} ± {d['star_top10_sd']:.2f} | "
                      f"star median pct {d['star_median']:.3f} | star AUC {d['star_auc']:.3f} | "
                      f"tier rho {d['tier_rho']:.3f} | pair acc {d['pair_acc']:.3f}")
@@ -206,6 +209,8 @@ def main(argv=None):
     ev = sub.add_parser("evaluate")
     ev.add_argument("--drop", nargs="*", choices=["knn", "authors", "specter2", "bge"],
                     help="feature groups to leave out (ablation)")
+    ev.add_argument("--models", nargs="+", choices=["specter2", "bge"],
+                    help="embedding models to use (default: as in the settings)")
     sub.add_parser("stats")
     x = sub.add_parser("export")
     x.add_argument("file", nargs="?", help="default: psort-backup-<date>.psort")

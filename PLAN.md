@@ -48,7 +48,11 @@ users.
 
 ### 2.3 Ranking
 - **Embeddings:** SPECTER2 (with proximity adapter; paper ↔ paper) and bge-base-en-v1.5 (short query ↔ paper:
-  search, keywords), cached per paper and model as float16.
+  search, keywords), cached per paper and model as float16. Both run as ONNX with ONNX Runtime on the CPU
+  (`scripts/export_onnx.py`: CLS output, weights stored as float16 and cast to float32 on load), with HF
+  `tokenizers`; texts are batched by length. ~7 papers/s per model on a 20-core laptop CPU. SPECTER2 can be
+  switched off (`embedding.specter2`, Training data page): the kNN and embedding features then use bge alone,
+  and a model trained on another set of embeddings is retrained.
 - **Cold start:** similarity to the library (kNN on both embeddings) + keywords + authors known from the library.
 - **Tiers:** `1` not for me · `2` neutral · `3` interesting · `4` to read (the star). One tier per paper.
   Opening the PDF/arXiv page is not a rating.
@@ -73,7 +77,8 @@ users.
 ### 2.4 Evaluation
 `psort evaluate` cross-validates over papers: share of held-out stars in the top 10 % of their list (ranked
 against the unrated rest), their median percentile, star AUC, tier correlation, pairwise accuracy; baseline:
-library similarity alone. `--drop` removes feature groups (`knn`, `authors`, `specter2`, `bge`).
+library similarity alone. `--drop` removes feature groups (`knn`, `authors`, `specter2`, `bge`); `--models bge`
+evaluates the bge-only setting.
 
 **Baseline (R0, 9 Dec 2026, tag `v0.0.1`):** 733 rated papers (73 to read) in 7 lists, 39,610 pairs,
 1,544 features. R3 must stay within noise of these numbers.
@@ -85,8 +90,16 @@ library similarity alone. `--drop` removes feature groups (`knn`, `authors`, `sp
 | model C=0.3 | 0.95 ± 0.06 | 0.006 | 0.900 | 0.666 | 0.892 |
 | model C=1.0 | 0.95 ± 0.06 | 0.008 | 0.893 | 0.657 | 0.892 |
 
+**R3 (ONNX, same votes):** the float32 ONNX models reproduce the torch embeddings (cosine 1.00000 on 300 papers;
+≥ 0.9998 with float16-stored weights), so the numbers above are unchanged. Rejected: dynamic int8 quantization
+(¼ the size, 2× faster): cosine 0.97–0.99, and lower on every metric (top 10 % 0.94, AUC 0.900, ρ 0.657; library
+only ρ 0.386). bge only (`--models bge`): the learned model is level (top 10 % 0.97 ± 0.04, AUC 0.909, ρ 0.676)
+but the cold start is clearly worse (library only: top 10 % 0.75 ± 0.12, AUC 0.721, ρ 0.336), hence SPECTER2
+stays on by default.
+
 ## 3. Release decisions
-- **License:** MIT (KaTeX, vendored, is MIT; bge MIT and SPECTER2 Apache-2.0 are downloaded, not redistributed).
+- **License:** MIT (KaTeX, vendored, is MIT). The two models are redistributed converted to ONNX on the GitHub
+  release `models-1`, with their licenses and credits in the release notes (SPECTER2 Apache-2.0, bge MIT).
 - **Repository:** public on GitHub; installers on GitHub Releases; no PyPI.
 - **Versioning:** SemVer, `0.x` until the data format settles; version from the git tag (`vX.Y.Z`), shown in the
   app. Separate internal versions: DB schema (`user_version`) and model (`learn.VERSION`, retrain on mismatch).
@@ -95,12 +108,12 @@ library similarity alone. `--drop` removes feature groups (`knn`, `authors`, `sp
   (Privacy & Security → "Open Anyway") and SmartScreen ("More info → Run anyway"). The app checks GitHub Releases
   at start and says when an update exists.
 - **Own window:** pywebview (WebKit / WebView2 / WebKitGTK) with the server in the same process; own pages open
-  in new windows, other links in the system browser, downloads through a Save dialog. The browser stays for
+  in the same window, other links in the system browser, downloads through a Save dialog. The browser stays for
   development (`./run.sh`).
-- **No PyTorch in the installers:** both models as ONNX (SPECTER2 with its adapter merged into the graph), run
-  with ONNX Runtime on the CPU, downloaded once from a GitHub Release into a models folder shared by all data
-  folders. The user can switch SPECTER2 off (bge only, faster); embeddings are cached per model. Keep only the
-  better model once the data decides (§5).
+- **No PyTorch in the installers:** both models as ONNX (SPECTER2 with its adapter in the graph), run with ONNX
+  Runtime on the CPU, downloaded once (440 MB, SHA-256 checked, with progress) from the release `models-1` into a
+  models folder shared by all data folders (`paths.models_dir()`). The user can switch SPECTER2 off (bge only:
+  220 MB, 2× faster); embeddings are cached per model. Keep only the better model once the data decides (§5).
 - **Bibliography import:** BibTeX and RIS (arXiv id, DOI, ADS bibcode, title, authors, abstract, date added);
   missing abstracts from arXiv by id (OpenAlex for DOI-only: optional). Each file is a named import.
 - **Moving data:** `.psort` backup + restore (replace); readable exports as BibTeX (reading list) and CSV
@@ -129,7 +142,6 @@ tests/
 | # | Phase | Left to do |
 |---|---|---|
 | R1 ◐ | Packaging prototype (`prototype/`, `.github/workflows/r1-prototype.yml`) | Windows `.msi` by hand (SmartScreen, link opening); check the Psort logo on the next Mac build |
-| R3 ◐ | Embeddings without torch | in progress (`embed.py`, `scripts/export_onnx.py`): host the exported models on a Release and fill `MODEL_FILES`; model choice in the UI; `evaluate` within noise of the baseline (§2.4) |
 | R4 | Onboarding | first-run wizard: arXiv categories (astro-ph default), `.bib`/`.ris` import, keywords, fetch the last week; a settings page |
 | R6 | Docs | user guide (MkDocs on GitHub Pages): install, first run, tiers, reading list, search, exploration, stats, training data, backup, privacy, FAQ; in-app `?` help |
 | R7 | Release 0.1.0 | Psort itself built into installers (from the R1 prototype), update check, 2–3 friends as beta, feedback through GitHub issues |
@@ -139,7 +151,9 @@ Development caveat: the browser launcher (`install-desktop.sh --browser`) restar
 changed, so opening it while editing runs half-finished code on the real data. Use `./run.sh --test` meanwhile.
 
 ## 5. Open questions
-- SPECTER2 vs bge only: decide with ≥ 1 month of tier votes (`psort evaluate --drop specter2`).
+- SPECTER2 vs bge only: decide with ≥ 1 month of tier votes (`psort evaluate --models bge`). So far: level once
+  trained, SPECTER2 clearly better at cold start (§2.4); so perhaps SPECTER2 for new users and an offer to
+  switch it off after a few weeks.
 - Fit the long/short memory mix on held-out votes instead of 50/50 (needs months of votes).
 - If star metrics plateau: cross-list pairs (a star vs non-stars of other lists of the same weeks) and weak pairs
   "star > unseen papers far below it".

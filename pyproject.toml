@@ -19,6 +19,7 @@ dependencies = [
     "scikit-learn",
     "fastapi",
     "uvicorn",
+    "tzdata; sys_platform == 'win32'",   # Windows has no time zone database (arXiv's schedule is New York time)
 ]
 
 [project.optional-dependencies]

@@ -28,6 +28,13 @@ def test_defaults_are_overridden_by_stored_values(con):
     {"ranking": {"explore_every": True}},
     {"arxiv": {"categories": "astro-ph*"}},
     {"arxiv": {"categories": ["astro-ph*", ""]}},
+    {"arxiv": {"categories": []}},
+    {"arxiv": {"categories": ["astro ph"]}},
+    {"arxiv": {"categories": ["cat:astro-ph"]}},
+    {"arxiv": {"delay_seconds": 1}},
+    {"learning": {"C": 0}},
+    {"learning": {"half_life_short_days": 0}},
+    {"learning": {"short_weight": 1.5}},
 ])
 def test_invalid_settings_store_nothing(con, changes):
     with pytest.raises(config.SettingsError):

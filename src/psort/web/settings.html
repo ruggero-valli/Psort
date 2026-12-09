@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Psort · settings</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/desktop.js"></script>
+<script src="/static/busy.js"></script>
+<script src="/static/pages.js"></script>
+</head>
+<body>
+<div class="reading">
+  <h2>Settings</h2>
+  <p class="hint">Settings are saved as soon as you change them, and travel with your backups.</p>
+
+  <h3 class="section">arXiv categories</h3>
+  <p class="hint">Psort fetches and lists the papers in these categories, including papers cross-listed to them
+    from elsewhere. A change applies from the next list you open.</p>
+  <div id="categories"></div>
+  <div class="actions">
+    <button id="savecats">Save categories</button>
+    <span class="hint" id="catstatus"></span>
+  </div>
+
+  <h3 class="section">Language models</h3>
+  <p class="hint">Psort compares papers through two language models: <b>bge</b> (always used; also for search and
+    keywords) and <b>SPECTER2</b>, trained on citations between papers. SPECTER2 makes the ranking clearly better
+    while you have few ratings; with many ratings, bge alone does about as well. Without SPECTER2, Psort downloads
+    half as much (about 220 MB instead of 440 MB) and prepares new lists twice as fast. Changing this retrains
+    the model.</p>
+  <div class="actions">
+    <label><input type="checkbox" id="specter2"> use SPECTER2 as well</label>
+    <span class="hint" id="modelstatus"></span>
+  </div>
+
+  <h3 class="section">Ranking and learning</h3>
+  <p class="hint">The defaults work well; change them if you want to experiment. A change applies from the next
+    list you open (the model is retrained then).</p>
+  <div id="numbers"></div>
+  <div class="actions">
+    <button id="reset">Restore the defaults</button>
+    <span class="hint" id="numstatus"></span>
+  </div>
+
+  <h3 class="section">Updates</h3>
+  <div class="actions">
+    <label><input type="checkbox" id="updates"> tell me when a new version of Psort is available</label>
+    <span class="hint" id="updstatus"></span>
+  </div>
+  <p class="hint">Psort asks GitHub, at most once a day, for the latest version number. Nothing else is sent.
+    You have Psort <span id="version"></span>.</p>
+
+  <h3 class="section">Where your data is</h3>
+  <p class="hint">Your data (one database file and the trained model): <span class="path" id="datadir"></span></p>
+  <p class="hint">The language models: <span class="path" id="modelsdir"></span></p>
+  <p class="hint">To move Psort to another computer, use a backup (<a href="/training">Training data</a> page).</p>
+</div>
+<script>
+const NUMBERS = [
+  ["ranking", "explore_every", "Explore every … papers",
+   "Every N-th paper of a list comes from much lower in the ranking, so your ratings also cover what Psort ranks low. 0 = never."],
+  ["learning", "half_life_long_days", "Long memory (days)",
+   "A rating counts half after this many days in the model of your lasting interests."],
+  ["learning", "half_life_short_days", "Short memory (days)",
+   "… and in the model of your current interests."],
+  ["learning", "short_weight", "Share of the short memory",
+   "Between 0 (lasting interests only) and 1 (current interests only)."],
+  ["learning", "C", "Regularisation C",
+   "Smaller = smoother model, less sensitive to single ratings. See `psort evaluate`."],
+];
+
+let S;          // the server's settings: {values, defaults, changed, data_dir, models_dir, version}
+let picker;
+
+function status(id, text, ok = true) {
+  const s = document.getElementById(id);
+  s.textContent = text;
+  s.className = "hint " + (ok ? "ok" : "err");
+}
+
+async function save(changes, statusId, message) {
+  try {
+    S = await putSettings(changes);
+    status(statusId, message || "✓ saved");
+    return true;
+  } catch (e) {
+    status(statusId, "⚠ " + e.message, false);
+    return false;
+  }
+}
+
+function renderNumbers() {
+  const box = document.getElementById("numbers");
+  box.replaceChildren();
+  for (const [sec, key, label, hint] of NUMBERS) {
+    const input = el("input", {type: "number", className: "num", min: 0, step: "any", value: S.values[sec][key]});
+    input.onchange = async () => {
+      if (!await save({[sec]: {[key]: Number(input.value)}}, "numstatus", `✓ ${label}: ${input.value}`))
+        input.value = S.values[sec][key];
+      renderNumbers();
+    };
+    const def = S.defaults[sec][key];
+    const changed = S.values[sec][key] !== def;
+    box.append(el("div", {className: "setting"}, el("label", {textContent: label}), input,
+      el("p", {className: "hint", textContent: hint + (changed ? ` (default ${def})` : "")})));
+  }
+}
+
+async function load() {
+  S = await (await fetch("/api/settings")).json();
+  picker = categoryPicker(S.values.arxiv.categories);
+  document.getElementById("categories").replaceChildren(picker.node);
+  document.getElementById("specter2").checked = S.values.embedding.specter2;
+  document.getElementById("updates").checked = S.values.app.check_updates;
+  document.getElementById("version").textContent = S.version;
+  document.getElementById("datadir").textContent = S.data_dir;
+  document.getElementById("modelsdir").textContent = S.models_dir;
+  renderNumbers();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  nav("/settings");
+  document.getElementById("savecats").onclick = async () => {
+    const cats = picker.value();
+    await save({arxiv: {categories: cats}}, "catstatus", `✓ saved: ${cats.join(", ")}`);
+  };
+  document.getElementById("specter2").onchange = (e) => save({embedding: {specter2: e.target.checked}}, "modelstatus",
+    e.target.checked ? "SPECTER2 on: used from the next list (downloaded then if needed)."
+                     : "SPECTER2 off: the next list uses bge alone.");
+  document.getElementById("updates").onchange = (e) => save({app: {check_updates: e.target.checked}}, "updstatus");
+  document.getElementById("reset").onclick = async () => {
+    const changes = {};
+    for (const [sec, key] of NUMBERS) (changes[sec] ||= {})[key] = S.defaults[sec][key];
+    await save(changes, "numstatus", "✓ defaults restored");
+    renderNumbers();
+  };
+  load();
+});
+</script>
+</body>
+</html>

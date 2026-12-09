@@ -6,6 +6,7 @@
   then full metadata via the API.
 - fetch_ids(): metadata for specific arXiv ids (used by the importers).
 """
+import fnmatch
 import re
 import time
 import urllib.error
@@ -102,6 +103,18 @@ def _api_pages(params, cfg, progress=None):
             progress(min(start, total), total)
 
 
+def rss_feeds(categories):
+    """The RSS feeds of the latest announcement for these categories: an archive's feed covers its
+    subcategories ("astro-ph*" -> astro-ph), a subcategory has its own (astro-ph.GA)."""
+    feeds = [c.rstrip("*").rstrip(".") for c in categories]
+    return list(dict.fromkeys(f for f in feeds if not any(f.startswith(g + ".") for g in feeds)))
+
+
+def in_categories(paper_categories, patterns):
+    """True if ANY of the paper's categories matches one of the patterns (wildcards allowed)."""
+    return any(fnmatch.fnmatchcase(c, p) for c in paper_categories for p in patterns)
+
+
 def _cat_query(cfg):
     cats = cfg["arxiv"]["categories"]
     return "(" + " OR ".join(f"cat:{c}" for c in cats) + ")"
@@ -165,7 +178,7 @@ def fetch_ids(con, cfg, ids, progress=None):
 def latest_announcement_ids(cfg):
     """Return (announcement_date, [arXiv ids]) of new + cross-listed papers in the RSS feeds."""
     ids, ann = [], None
-    for feed in cfg["arxiv"]["rss_feeds"]:
+    for feed in rss_feeds(cfg["arxiv"]["categories"]):
         root = ET.fromstring(_get(RSS.format(feed=feed), cfg))
         ch = root.find("channel")
         pub = ch.findtext("pubDate")

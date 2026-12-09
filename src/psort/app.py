@@ -6,12 +6,15 @@ The pages call the `Api` below through window.pywebview.api (see web/desktop.js)
 the same window, other links in the system browser, files are saved through a Save dialog. The window title
 follows the page's.
 """
+import json
 import os
 import re
 import socket
 import sys
+import tempfile
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -69,8 +72,53 @@ def start_server():
     raise RuntimeError("the Psort server did not start within 30 s")
 
 
-def run(debug=False):
-    """Open the main window; returns when it is closed. The data folder is paths.data_dir()."""
+SELFTEST_FILE = Path(tempfile.gettempdir()) / "psort-selftest.txt"
+
+# Run in the page: (check name, JavaScript returning true when it passes).
+PAGE_CHECKS = [
+    ("/", "welcome page for a new user", "location.pathname === '/welcome' && "
+                                          "document.querySelectorAll('.categories input').length >= 7"),
+    ("/settings", "settings page", "document.getElementById('datadir').textContent.length > 0"),
+    ("/training", "training data page", "document.querySelectorAll('#lists tr').length >= 2"),
+    ("/stats", "stats page", "document.body.innerText.length > 100"),
+]
+
+
+def selftest(window, base, result):
+    """The installed app works: its libraries load, the pages reach the in-process server. Results in
+    `result` (ok, checks); closes the window at the end."""
+    checks = result["checks"] = []
+
+    def check(name, ok, detail=""):
+        checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:500]})
+
+    try:
+        import numpy, onnxruntime, scipy.sparse, sklearn.linear_model, tokenizers  # noqa: E401,F401
+        check("libraries", True, f"onnxruntime {onnxruntime.__version__}, {onnxruntime.get_available_providers()}")
+    except Exception:
+        check("libraries", False, traceback.format_exc())
+    for path, name, js in PAGE_CHECKS:
+        try:
+            window.load_url(base + path)
+            ok = False
+            for _ in range(60):
+                time.sleep(0.25)
+                try:
+                    ok = window.evaluate_js(f"document.readyState === 'complete' && ({js})")
+                except Exception:
+                    ok = False
+                if ok:
+                    break
+            check(name, ok, "" if ok else window.evaluate_js("location.href + ' ' + document.body.innerText.slice(0, 300)"))
+        except Exception:
+            check(name, False, traceback.format_exc())
+    result["ok"] = all(c["ok"] for c in checks)
+    window.destroy()
+
+
+def run(debug=False, selftest_mode=False):
+    """Open the main window; returns when it is closed (with selftest_mode: after the checks; returns True
+    if they passed). The data folder is paths.data_dir()."""
     folder = paths.data_dir()
     folder.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None:                              # no console (Windows GUI app): log to the data folder
@@ -83,7 +131,13 @@ def run(debug=False):
     base = start_server()
     api = Api(base)
     window = webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
-                                   maximized=True, text_select=True, zoomable=True)
+                                   maximized=not selftest_mode, hidden=selftest_mode, text_select=True,
+                                   zoomable=True)
     window.events.loaded += lambda: window.set_title(window.evaluate_js("document.title") or "Psort")
     icon = Path(__file__).with_name("web") / "logo.png"     # SVG needs a pixbuf loader that may be missing
-    webview.start(debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=str(icon))
+    result = {"ok": False}
+    webview.start(selftest if selftest_mode else None, (window, base, result) if selftest_mode else None,
+                  debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=str(icon))
+    if selftest_mode:
+        SELFTEST_FILE.write_text(json.dumps(result, indent=1), encoding="utf-8")
+        return result["ok"]

@@ -1,6 +1,7 @@
 """Command line: psort [--data-dir DIR] [<command> ...]
 
   (no command), app           open Psort in its own window
+  app --selftest, --selftest  check the installation (window, pages, libraries) on an empty data folder
 
   fetch --latest              latest announcement (new + cross-listed)
   fetch --last N              papers submitted in the last N days
@@ -31,6 +32,11 @@ def _progress(done, total):
     print(f"\r  {done}/{total}", end="", file=sys.stderr, flush=True)
     if done >= total:
         print(file=sys.stderr)
+
+
+def _selftest_file():
+    import tempfile
+    return Path(tempfile.gettempdir()) / "psort-selftest.txt"
 
 
 def cmd_fetch(con, cfg, a):
@@ -136,10 +142,13 @@ def cmd_serve(con, cfg, a):
 
 def cmd_app(con, cfg, a):
     from . import app
+    if a.selftest:                                      # an empty data folder of its own
+        import tempfile
+        cfg["data"]["dir"] = tempfile.mkdtemp(prefix="psort-selftest-")
     os.environ[paths.ENV] = cfg["data"]["dir"]          # the server (imported by app) reads it
-    app.run(debug=a.debug)
+    ok = app.run(debug=a.debug, selftest_mode=a.selftest)
     sys.stdout.flush()
-    os._exit(0)          # at once: a normal interpreter exit can crash in GTK while the server thread runs
+    os._exit(0 if ok or not a.selftest else 1)   # at once: a normal exit can crash in GTK while the server runs
 
 
 def cmd_train(con, cfg, a):
@@ -189,6 +198,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd")
     w = sub.add_parser("app", help="open Psort in its own window (the default)")
     w.add_argument("--debug", action="store_true", help="allow the web inspector (right-click → Inspect)")
+    w.add_argument("--selftest", action="store_true",
+                   help=f"check the installation on an empty data folder; results in {_selftest_file()}")
     f = sub.add_parser("fetch")
     f.add_argument("--latest", action="store_true")
     f.add_argument("--last", type=int)
@@ -218,6 +229,7 @@ def main(argv=None):
     r = sub.add_parser("restore")
     r.add_argument("file")
     r.add_argument("--yes", action="store_true", help="don't ask for confirmation")
+    ap.add_argument("--selftest", action="store_true", help="same as `app --selftest` (for the installers)")
     a = ap.parse_args(argv)
     if a.cmd is None:
         a.cmd, a.debug = "app", False

@@ -13,9 +13,63 @@ function nav(here) {
   b.innerHTML = LOGO + "Psort";
   b.querySelector("svg").classList.add("logo");
   const links = el("nav", {className: "toplinks"});
-  for (const [href, label] of [["/reading", "Reading list"], ["/history", "History"], ["/stats", "Stats"], ["/training", "Training data"]])
+  for (const [href, label] of [["/reading", "Reading list"], ["/history", "History"], ["/stats", "Stats"],
+                               ["/training", "Training data"], ["/settings", "Settings"]])
     links.append(el("a", {href, textContent: label, className: href === here ? "here" : ""}));
+  links.append(helpLink(here));
   document.body.prepend(el("header", {id: "topbar"}, b, el("span", {className: "spacer"}), links));
+}
+
+/** The user guide (online), at the section about page `here`. Opens in the browser. */
+const GUIDE = "https://ruggero-valli.github.io/Psort/";
+const GUIDE_SECTION = {"/": "daily/", "/reading": "pages/#reading-list", "/history": "pages/#history",
+                       "/stats": "pages/#stats", "/training": "pages/#training-data",
+                       "/settings": "pages/#settings", "/welcome": "first-start/"};
+
+function helpLink(here) {
+  return el("a", {href: GUIDE + (GUIDE_SECTION[here] || ""), target: "_blank", rel: "noopener",
+                  className: "help", textContent: "?", title: "User guide (opens in your browser)"});
+}
+
+/** PUT settings {section: {key: value}}; returns the server's settings or throws its message. */
+async function putSettings(changes) {
+  const r = await fetch("/api/settings", {method: "PUT", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify(changes)});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+const ASTRO_PH = [["CO", "Cosmology and Nongalactic Astrophysics"], ["EP", "Earth and Planetary Astrophysics"],
+                  ["GA", "Astrophysics of Galaxies"], ["HE", "High Energy Astrophysical Phenomena"],
+                  ["IM", "Instrumentation and Methods for Astrophysics"], ["SR", "Solar and Stellar Astrophysics"]];
+
+/**
+ * Choose arXiv categories: all of astro-ph, some of its subcategories, and any other categories typed in.
+ * Returns {node, value()}; value() is the list for the setting arxiv.categories.
+ */
+function categoryPicker(current) {
+  const all = current.includes("astro-ph*") || current.includes("astro-ph");
+  const allBox = el("input", {type: "checkbox", checked: all});
+  const subs = ASTRO_PH.map(([code, name]) => {
+    const box = el("input", {type: "checkbox", checked: all || current.includes("astro-ph." + code)});
+    box.value = "astro-ph." + code;
+    return el("label", {className: "sub"}, box, ` astro-ph.${code} `, el("span", {className: "muted", textContent: name}));
+  });
+  const boxes = subs.map((l) => l.querySelector("input"));
+  const sync = () => boxes.forEach((b) => { b.disabled = allBox.checked; if (allBox.checked) b.checked = true; });
+  allBox.onchange = sync;
+  sync();
+  const other = el("input", {type: "text", className: "other", spellcheck: false, placeholder: "e.g. gr-qc physics.space-ph",
+    value: current.filter((c) => !c.startsWith("astro-ph")).join(" ")});
+  const node = el("div", {className: "categories"},
+    el("label", {}, allBox, " ", el("b", {textContent: "astro-ph"}), " — all of astrophysics"),
+    el("div", {className: "subs"}, ...subs),
+    el("label", {className: "otherline"}, "Other arXiv categories: ", other));
+  return {node, value() {
+    const out = allBox.checked ? ["astro-ph*"] : boxes.filter((b) => b.checked).map((b) => b.value);
+    return [...out, ...other.value.split(/[\s,;]+/).filter(Boolean)];
+  }};
 }
 
 function paperUrl(p) {

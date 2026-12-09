@@ -1,12 +1,15 @@
 # Psort settings: the defaults. Values changed by the user are stored in the database (table `settings`)
 # and override these; a key that is not here cannot be set.
 
+[app]
+# Look for a newer Psort on GitHub when the start screen opens (at most once a day).
+check_updates = true
+
 [arxiv]
-# Papers are fetched if ANY of their categories matches (so cross-listings are included).
+# Papers are fetched and listed if ANY of their categories matches (so cross-listings are included).
 # Wildcards allowed: "astro-ph*" covers astro-ph.CO, .EP, .GA, .HE, .IM, .SR.
 categories = ["astro-ph*"]
-rss_feeds = ["astro-ph"]
-user_agent = "psort/0.1 (personal arXiv paper sorter)"
+user_agent = "psort (personal arXiv paper sorter; https://github.com/ruggero-valli/Psort)"
 delay_seconds = 3.0        # arXiv asks for >= 3 s between API requests
 page_size = 500
 

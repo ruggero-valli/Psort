@@ -43,17 +43,6 @@
     <span class="hint" id="kwstatus"></span>
   </div>
 
-  <h3 class="section">Language models</h3>
-  <p class="hint">Psort compares papers through two language models: <b>bge</b> (always used; also for search and
-    keywords) and <b>SPECTER2</b>, trained on citations between papers. SPECTER2 makes the ranking clearly better
-    while you have few ratings; with many ratings, bge alone does about as well. Without SPECTER2, Psort downloads
-    half as much (about 220 MB instead of 440 MB) and prepares new lists twice as fast. Changing this retrains
-    the model.</p>
-  <div class="actions">
-    <label><input type="checkbox" id="specter2"> use SPECTER2 as well</label>
-    <span class="hint" id="modelstatus"></span>
-  </div>
-
   <h3 class="section">Your data</h3>
   <p class="hint">A backup is one file with all your data (ratings, lists, library, papers), to move Psort to
     another computer. Restoring replaces all current data; a copy of it is kept next to the database.</p>
@@ -193,21 +182,6 @@ document.getElementById("savekw").onclick = async () => {
     "they apply from the next list you open.";
 };
 
-async function loadSettings() {
-  const s = await (await fetch("/api/settings")).json();
-  const box = document.getElementById("specter2");
-  box.checked = s.values.embedding.specter2;
-  box.onchange = async () => {
-    const st = document.getElementById("modelstatus");
-    const r = await fetch("/api/settings", {method: "PUT", headers: {"Content-Type": "application/json"},
-                                           body: JSON.stringify({embedding: {specter2: box.checked}})});
-    if (!r.ok) { st.textContent = "⚠ " + ((await r.json().catch(() => ({}))).detail || r.statusText); return; }
-    st.textContent = box.checked ? "SPECTER2 on: used from the next list (downloaded then if needed)."
-                                 : "SPECTER2 off: the next list uses bge alone.";
-    load();
-  };
-}
-
 async function load() {
   const t = await (await fetch("/api/training")).json();
   renderBackup(t.backup);
@@ -253,7 +227,6 @@ document.addEventListener("DOMContentLoaded", () => {
     e.target.value = "";
   };
   load();
-  loadSettings();
 });
 </script>
 </body>

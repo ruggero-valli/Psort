@@ -309,3 +309,33 @@ def test_pages_and_scripts_are_revalidated(client):
 def test_backup_estimate(client):
     b = client.get("/api/training").json()["backup"]
     assert b["papers_embedded"] == 150 and b["with_mb"] > b["without_mb"] >= 0
+
+
+def test_fresh_until_a_list_or_library_exists(client):
+    assert client.get("/api/options").json()["fresh"] is False          # the world has a library
+    client.world.con.execute("DELETE FROM library")
+    client.world.con.execute("DELETE FROM imports")
+    client.world.con.commit()
+    assert client.get("/api/options").json()["fresh"] is True
+    new_list(client)
+    assert client.get("/api/options").json()["fresh"] is False
+
+
+def test_lists_hold_only_the_chosen_categories(client):
+    c = client.world.con
+    c.execute("INSERT INTO fetched_days VALUES ('2026-11-02', '2026-11-10T00:00:00+00:00', 1)")
+    c.commit()
+    r = client.put("/api/settings", json={"arxiv": {"categories": ["astro-ph.SR"]}})
+    assert r.status_code == 200 and r.json()["values"]["arxiv"]["categories"] == ["astro-ph.SR"]
+    assert c.execute("SELECT COUNT(*) FROM fetched_days").fetchone()[0] == 0     # to be fetched again
+    ids = [it["id"] for it in new_list(client)["items"]]
+    assert sorted(ids) == sorted(client.world.interesting)                       # the astro-ph.SR papers
+    assert client.put("/api/settings", json={"arxiv": {"categories": []}}).status_code == 400
+
+
+def test_update_check(client, monkeypatch):
+    from psort import updates
+    monkeypatch.setattr(updates, "newer_release", lambda current: {"version": "9.0.0", "url": "u"})
+    assert client.get("/api/update").json()["newer"] == {"version": "9.0.0", "url": "u"}
+    client.put("/api/settings", json={"app": {"check_updates": False}})
+    assert client.get("/api/update").json()["newer"] is None

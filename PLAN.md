@@ -27,9 +27,12 @@ users.
 ```
 
 ### 2.1 Fetching
+- Categories: `arxiv.categories` (default `astro-ph*`; any arXiv category, wildcards allowed). A paper belongs
+  if any of its categories matches; lists hold only such papers. Changing the categories forgets which days
+  were fetched completely.
 - arXiv API (`cat:astro-ph* AND submittedDate:[…]`) for date ranges: includes cross-listings, full author lists,
-  all categories. RSS (`rss.arxiv.org/rss/astro-ph`) for the latest announcement: exactly its new +
-  cross-listed papers. Single papers (imports, missing abstracts) by ID.
+  all categories. RSS (`rss.arxiv.org/rss/astro-ph`, one feed per archive or subcategory chosen) for the latest
+  announcement: exactly its new + cross-listed papers. Single papers (imports, missing abstracts) by ID.
 - One announcement holds 1–3 days of submissions. Lists are chosen by announcement, so each paper's
   announcement date is computed from arXiv's schedule (14:00 US-Eastern cutoff, Sun–Thu) and corrected by the
   RSS date when known. arXiv holidays are not modelled.
@@ -40,7 +43,10 @@ users.
   Newer databases are refused.
 - Lists, ratings and library imports can be excluded from training (`excluded_at`) without being deleted.
   Excluded ratings still show in History, Stats and the reading list, and still hide papers from new lists.
-- Settings: `defaults.toml` + changed values in the table `settings` (so they travel with backups).
+- Settings: `defaults.toml` + changed values in the table `settings` (so they travel with backups), edited on
+  the Settings page; type and range checked. A change of the learning settings makes the model stale.
+- First run: `/api/options` reports `fresh` (no list, no library) and the start screen sends the user to the
+  welcome page (categories, bibliography, keywords, SPECTER2, first list), once.
 - Backup: `.psort` = zip of a consistent SQLite snapshot + `manifest.json` (app and schema version, date,
   counts); embeddings optional, the model is not included (retrained). Restore checks and migrates the file in a
   temporary folder, saves the current database, then replaces the data. Keeping the data folder in
@@ -51,7 +57,7 @@ users.
   search, keywords), cached per paper and model as float16. Both run as ONNX with ONNX Runtime on the CPU
   (`scripts/export_onnx.py`: CLS output, weights stored as float16 and cast to float32 on load), with HF
   `tokenizers`; texts are batched by length. ~7 papers/s per model on a 20-core laptop CPU. SPECTER2 can be
-  switched off (`embedding.specter2`, Training data page): the kNN and embedding features then use bge alone,
+  switched off (`embedding.specter2`, Settings page): the kNN and embedding features then use bge alone,
   and a model trained on another set of embeddings is retrained.
 - **Cold start:** similarity to the library (kNN on both embeddings) + keywords + authors known from the library.
 - **Tiers:** `1` not for me · `2` neutral · `3` interesting · `4` to read (the star). One tier per paper.
@@ -142,7 +148,6 @@ tests/
 | # | Phase | Left to do |
 |---|---|---|
 | R1 ◐ | Packaging prototype (`prototype/`, `.github/workflows/r1-prototype.yml`) | Windows `.msi` by hand (SmartScreen, link opening); check the Psort logo on the next Mac build |
-| R4 | Onboarding | first-run wizard: arXiv categories (astro-ph default), `.bib`/`.ris` import, keywords, fetch the last week; a settings page |
 | R6 | Docs | user guide (MkDocs on GitHub Pages): install, first run, tiers, reading list, search, exploration, stats, training data, backup, privacy, FAQ; in-app `?` help |
 | R7 | Release 0.1.0 | Psort itself built into installers (from the R1 prototype), update check, 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |

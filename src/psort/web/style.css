@@ -206,3 +206,35 @@ option { color: var(--fg); background: var(--bg); }
 #busy .bar { width: 120px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 #busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { #busy .spin { animation-duration: 2.5s; } }
+
+/* ---- top bar: the user guide ---- */
+.toplinks a.help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+                   border: 1px solid var(--line); border-radius: 50%; text-decoration: none; font-weight: 600; font-size: 13px; }
+#version { color: var(--muted); font-size: 13px; margin-top: 40px; }
+#update { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 14px; font-size: 15px; }
+
+/* ---- settings and welcome pages ---- */
+.muted { color: var(--muted); }
+.categories label { display: block; margin: 4px 0; font-size: 15px; }
+.categories .subs { margin-left: 26px; }
+.categories .subs label { font-size: 14px; }
+.categories input.other, .reading input.num, .reading input.text {
+  font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg); }
+.categories input.other { width: 260px; }
+.reading input.num { width: 90px; }
+.reading .setting { display: grid; grid-template-columns: 260px 110px 1fr; gap: 10px; align-items: baseline;
+                    padding: 6px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+.reading .setting .hint { margin: 0; }
+.reading .ok { color: var(--good); }
+.reading .err { color: var(--bad); }
+.reading .path { font: 13px ui-monospace, monospace; word-break: break-all; }
+.welcome .step { border: 1px solid var(--line); border-radius: 12px; padding: 14px 20px; margin: 18px 0; }
+.welcome .step h3 { margin: 0 0 6px; font-size: 18px; }
+.welcome .step h3 .n { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center;
+                       border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; margin-right: 8px; }
+.welcome textarea { width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line);
+                    border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+.welcome select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+                  background: var(--chip); }
+.welcome button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 16px; padding: 8px 18px; }

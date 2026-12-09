@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome to Psort</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/desktop.js"></script>
+<script src="/static/busy.js"></script>
+<script src="/static/pages.js"></script>
+</head>
+<body>
+<div class="reading welcome">
+  <h2>Welcome to Psort</h2>
+  <p>Psort sorts each day's new arXiv papers by how likely you are to want to read them, and shows them to you
+    one at a time. You rate each paper with one key, and Psort learns from your ratings. A few choices first;
+    all of them can be changed later. <a href="#" id="skip">Skip this</a></p>
+
+  <div class="step">
+    <h3><span class="n">1</span>Your fields</h3>
+    <p class="hint">Psort lists the new papers in these arXiv categories, including papers cross-listed to them.</p>
+    <div id="categories"></div>
+  </div>
+
+  <div class="step">
+    <h3><span class="n">2</span>Your library <span class="muted">(recommended)</span></h3>
+    <p class="hint">Papers you have saved elsewhere tell Psort what you read: before you have rated anything, new
+      papers are ranked by how much they resemble your library and whether they share its authors. Export your
+      library from Zotero, Mendeley, JabRef, BibDesk, Paperpile, ADS… as BibTeX (.bib) or RIS (.ris). You can add
+      several files.</p>
+    <div class="actions">
+      <label class="button">+ Add a bibliography (.bib, .ris)<input type="file" id="bibfile" accept=".bib,.ris,.txt"></label>
+      <span class="hint" id="importstatus"></span>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3><span class="n">3</span>Your keywords <span class="muted">(optional)</span></h3>
+    <p class="hint">Words or short phrases for what you want to read about, one per line (e.g. <i>common
+      envelope</i>, <i>neutron stars</i>, <i>gravitational-wave sources</i>). They help until you have rated some
+      papers, and show why a paper is in a list.</p>
+    <textarea id="keywords" rows="5" spellcheck="false" aria-label="keywords, one per line"></textarea>
+  </div>
+
+  <div class="step">
+    <h3><span class="n">4</span>Language models</h3>
+    <p class="hint">Psort compares papers with language models that run on your computer. They are downloaded
+      once, now: about 440 MB, or 220 MB without SPECTER2. SPECTER2 makes the first rankings clearly better; you
+      can switch it off later in Settings.</p>
+    <div class="actions"><label><input type="checkbox" id="specter2" checked> use SPECTER2 (recommended)</label></div>
+  </div>
+
+  <div class="step">
+    <h3><span class="n">5</span>Your first list</h3>
+    <p class="hint">The first time takes a few minutes: Psort downloads the language models and reads every paper
+      once (also those of your library). Later lists take under a minute.</p>
+    <div class="actions">
+      <select id="lastn">
+        <option value="1">the latest announcement</option>
+        <option value="3">the last 3 announcements</option>
+        <option value="5" selected>the last week (5 announcements)</option>
+      </select>
+      <button id="start" class="primary">Start</button>
+      <span class="hint" id="startstatus"></span>
+    </div>
+  </div>
+</div>
+<script>
+let picker;
+
+async function upload(url, file) {
+  const r = await fetch(url, {method: "POST", body: file});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+const added = [];
+
+async function addBibliography(e) {
+  const f = e.target.files[0], s = document.getElementById("importstatus");
+  if (!f) return;
+  try {
+    const r = await busy(`Reading ${f.name} and completing it from arXiv (can take a minute)…`,
+                         () => followJob(() => upload(`/api/jobs/import?name=${encodeURIComponent(f.name)}`, f)));
+    added.push(`${r.in_library} papers from ${r.name}`);
+    s.className = "hint ok";
+    s.textContent = "✓ " + added.join("; ");
+  } catch (err) {
+    s.className = "hint err";
+    s.textContent = "⚠ " + err.message;
+  }
+  e.target.value = "";
+}
+
+async function start() {
+  const button = document.getElementById("start"), s = document.getElementById("startstatus");
+  const say = (text, ok) => { s.className = "hint " + (ok ? "ok" : "err"); s.textContent = text; };
+  button.disabled = true;
+  say("");
+  try {
+    await putSettings({arxiv: {categories: picker.value()},
+                       embedding: {specter2: document.getElementById("specter2").checked}});
+    const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({keywords: document.getElementById("keywords").value.split("\n")})});
+    if (!r.ok) throw new Error(await r.text());
+    localStorage.setItem("psort.welcomed", "1");
+    const res = await busy("Preparing your first list…", () => followJob(() => post("/api/jobs/list",
+      {last: parseInt(document.getElementById("lastn").value, 10)})));
+    if (res.list) {
+      location.href = "/?list=" + res.list.id;
+      return;
+    }
+    say("No papers found in those announcements" + (res.warnings?.length ? ": " + res.warnings.join("; ") : "") +
+        ". Check your internet connection and the categories, then try again.");
+  } catch (e) {
+    say("⚠ " + e.message);
+  }
+  button.disabled = false;
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  nav("/welcome");
+  const S = await (await fetch("/api/settings")).json();
+  picker = categoryPicker(S.values.arxiv.categories);
+  document.getElementById("categories").replaceChildren(picker.node);
+  document.getElementById("specter2").checked = S.values.embedding.specter2;
+  const kw = (await (await fetch("/api/keywords")).json()).keywords;
+  document.getElementById("keywords").value = kw.join("\n");
+  document.getElementById("bibfile").onchange = addBibliography;
+  document.getElementById("start").onclick = start;
+  document.getElementById("skip").onclick = (e) => {
+    e.preventDefault();
+    localStorage.setItem("psort.welcomed", "1");
+    location.href = "/";
+  };
+});
+</script>
+</body>
+</html>

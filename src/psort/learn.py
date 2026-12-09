@@ -439,10 +439,12 @@ class Model:
         return (1 - self.short_weight) * (F @ self.coef_long) + self.short_weight * (F @ self.coef_short)
 
 
-def is_current(model, con, models=embed.MODELS):
-    """True if `model` was trained on the current labels, feature layout and embedding models. A change of
-    the other settings (e.g. the half-lives) does not count: it takes effect at the next retraining."""
+def is_current(model, con, models=embed.MODELS, cfg=None):
+    """True if `model` was trained on the current labels, feature layout and embedding models, and (with
+    `cfg`) the current learning settings."""
     if model is None or model.meta.get("signature") != training_signature(con):
+        return False
+    if cfg is not None and model.meta.get("settings") != settings(cfg):
         return False
     return model.compatible(Featurizer(con, models=models))
 

@@ -14,7 +14,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__, authors, backup, bibfiles, config, db, embed, fetch, imports, jobs, learn, ranker, schedule
+from . import (__version__, authors, backup, bibfiles, config, db, embed, fetch, imports, jobs, learn, paths,
+               ranker, schedule, updates)
 
 CFG = config.load()                                # paths only: no database is opened on import
 WEB = Path(__file__).with_name("web")
@@ -107,7 +108,7 @@ def current_model(c, progress=jobs.no_progress):
     trained. None while there are no votes (cold-start ranking)."""
     model = learn.load_model(MODEL_FILE)
     try:
-        stale = not learn.is_current(model, c, embed.active_models(CFG))
+        stale = not learn.is_current(model, c, embed.active_models(CFG), CFG)
     except Exception:
         stale = True
     if stale:
@@ -130,8 +131,19 @@ def options():
         out.append({"date": d.isoformat(), "weekday": d.strftime("%a"), "n_papers": n})
     last = c.execute("SELECT id, kind, date_from, date_to, query, created_at FROM lists "
                      "WHERE kind = 'daily' ORDER BY id DESC LIMIT 1").fetchone()
+    # A new user (no list, no library yet) is sent to the welcome page.
+    fresh = not c.execute("SELECT 1 FROM lists LIMIT 1").fetchone() and \
+        not c.execute("SELECT 1 FROM imports LIMIT 1").fetchone()
     return {"listings": out, "last_list": dict(last) if last else None, "test_mode": CFG["test_mode"],
-            "version": __version__}
+            "version": __version__, "fresh": fresh, "categories": CFG["arxiv"]["categories"]}
+
+
+@app.get("/api/update")
+def update():
+    """A newer Psort on GitHub Releases, if any (checked at most once a day; never in test mode)."""
+    if not CFG["app"]["check_updates"] or CFG["test_mode"]:
+        return {"current": __version__, "newer": None}
+    return {"current": __version__, "newer": updates.newer_release(__version__)}
 
 
 class NewList(BaseModel):
@@ -188,8 +200,10 @@ def make_list(req, progress=jobs.no_progress):
 
     days = [d.isoformat() for d in listings]
     q = ",".join("?" * len(days))
-    ids = [r[0] for r in c.execute(
-        f"SELECT id FROM papers WHERE origin = 'arxiv' AND announced IN ({q})", days)]
+    cats = CFG["arxiv"]["categories"]
+    ids = [pid for pid, pc in c.execute(
+        f"SELECT id, categories FROM papers WHERE origin = 'arxiv' AND announced IN ({q})", days)
+        if fetch.in_categories(json.loads(pc or "[]"), cats)]
     hidden = 0
     if not req.include_seen and ids:
         # "seen" = voted on or starred; papers only displayed (skipped, tab closed) come back
@@ -479,7 +493,7 @@ def training():
     model = learn.load_model(MODEL_FILE)
     return {"lists": lists, "imports": imps,
             "model": model.meta | {"version": model.version} if model else None,
-            "stale": not learn.is_current(model, c, embed.active_models(CFG)),
+            "stale": not learn.is_current(model, c, embed.active_models(CFG), CFG),
             "n_pairs_now": len(learn.all_pairs(c, used)),
             "library_active": c.execute("SELECT COUNT(DISTINCT paper_id) FROM active_library").fetchone()[0],
             "backup": backup_estimate(c)}
@@ -519,17 +533,22 @@ class Keywords(BaseModel):
 def get_settings():
     c = con()
     return {"values": {s: CFG[s] for s in config.defaults()}, "defaults": config.defaults(),
-            "changed": config.user_values(c), "data_dir": CFG["data"]["dir"]}
+            "changed": config.user_values(c), "data_dir": CFG["data"]["dir"],
+            "models_dir": str(paths.models_dir()), "version": __version__}
 
 
 @app.put("/api/settings")
 def put_settings(changes: dict[str, dict]):
     c = con()
+    before = CFG["arxiv"]["categories"]
     try:
         config.save(c, changes)
     except config.SettingsError as e:
         raise HTTPException(400, str(e))
     config.apply(CFG, c)
+    if CFG["arxiv"]["categories"] != before:          # the days fetched so far lack the new categories
+        c.execute("DELETE FROM fetched_days")
+        c.commit()
     return get_settings()
 
 
@@ -732,6 +751,16 @@ def stats_page():
 @app.get("/training")
 def training_page():
     return FileResponse(WEB / "training.html")
+
+
+@app.get("/settings")
+def settings_page():
+    return FileResponse(WEB / "settings.html")
+
+
+@app.get("/welcome")
+def welcome_page():
+    return FileResponse(WEB / "welcome.html")
 
 
 app.mount("/static", StaticFiles(directory=WEB), name="static")

@@ -27,7 +27,7 @@ the data format may still change (the database is migrated automatically, after 
   background, so Psort keeps answering meanwhile (an import used to hold up everything else).
 - **No PyTorch**: the language models run with ONNX Runtime on the processor and are downloaded once (about
   440 MB) on first use, with a progress bar. The embeddings are the same as before, so nothing is recomputed.
-- **SPECTER2 can be switched off** (Training data page): bge alone, half the download, twice as fast; best once
+- **SPECTER2 can be switched off** (Settings page): bge alone, half the download, twice as fast; best once
   you have rated a few hundred papers.
 - Unit tests (offline, no language models), run on Linux, macOS and Windows.
 - **Data folder per user** (`~/.local/share/psort`, `~/Library/Application Support/Psort`, `%LOCALAPPDATA%\Psort`),
@@ -36,6 +36,18 @@ the data format may still change (the database is migrated automatically, after 
 - **Settings** stored in the database (so they travel with backups), over the defaults shipped with Psort;
   `GET` / `PUT /api/settings`.
 - MIT license.
+- **Welcome page** for a new user: arXiv categories, bibliography, keywords, language models, then the first
+  list (the latest announcement, the last 3, or the last week), with progress.
+- **Settings page**: arXiv categories (all of astro-ph, some of its subcategories, any other arXiv category),
+  language models, exploration, the learning parameters (with "Restore the defaults"), the update check, where
+  the data is.
+- **Any arXiv categories**: lists hold only the papers in the chosen categories (cross-listings included); the
+  latest announcement is read from the matching RSS feeds.
+- **Update check**: the start screen says when a newer Psort is on GitHub (at most once a day; can be switched
+  off in Settings).
+- The version and the categories are shown on the start screen; `?` in the top bar opens the user guide.
+- `psort --selftest`: opens the window on an empty data folder, checks the pages and libraries, writes the
+  result to `psort-selftest.txt` in the temporary folder (used to test the installers).
 
 ### Changed
 - `psort evaluate` measures where the papers to read end up (share in the top 10 % of their list).
@@ -54,11 +66,14 @@ the data format may still change (the database is migrated automatically, after 
 - Opening the PDF (`p`) or the arXiv page (`o`) no longer marks a paper "to read"; only `4`, `s` and the ☆ do.
   So `4` after opening a paper stars it and moves on, instead of removing a star set by the opening.
 
-- The code lives in `src/psort/`, the pages inside the package; the language models are an optional extra
-  (`pip install psort[embed]`). The test sandbox (`serve --test`) is `test/` inside the data folder.
+- The code lives in `src/psort/`, the pages inside the package. The test sandbox (`serve --test`) is `test/`
+  inside the data folder.
+- A change of the learning settings retrains the model at the next list.
+- arXiv requests carry a User-Agent with the project's address.
 
 ### Removed
 - `config.toml`: its defaults ship with Psort (`defaults.toml`), changes are stored in the database.
+- The setting `arxiv.rss_feeds` (derived from the categories).
 - The `preferences` file and its levels.
 - Relative voting (1–5 = much lower … much higher), preference-topic features of the learned model,
   `--config`, `fetch --force`, `train --C`, `embed --model`, one-off development scripts.

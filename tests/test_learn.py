@@ -188,13 +188,15 @@ def test_exclusions_remove_labels_and_library(world, tmp_path):
     assert len(learn.Featurizer(con).ref["bge"][0]) == len(world.library) - 1
 
 
-def test_model_is_current_until_labels_change_not_settings(world, tmp_path):
+def test_model_is_current_until_labels_or_settings_change(world, tmp_path):
     lid = make_list(world.con, world.arxiv)
     rate_world(world, lid)
     path = tmp_path / "m.npz"
-    learn.train(world.con, path, {"learning": {"half_life_short_days": 120}}, log=lambda *a: None)
+    cfg = {"learning": {"half_life_short_days": 120}}
+    learn.train(world.con, path, cfg, log=lambda *a: None)
     model = learn.load_model(path)
-    assert learn.is_current(model, world.con)                  # other settings now: still current
+    assert learn.is_current(model, world.con) and learn.is_current(model, world.con, cfg=cfg)
+    assert not learn.is_current(model, world.con, cfg={"learning": {}})        # settings changed since
     vote(world.con, lid, world.boring[40], 2)
     assert not learn.is_current(model, world.con)
     assert not learn.is_current(None, world.con)

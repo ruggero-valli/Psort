@@ -109,6 +109,12 @@ async function showStart() {
   setListInfo(null);
   $("progress").textContent = "";
   const opt = await call("/api/options");
+  if (opt.fresh && !localStorage.getItem("psort.welcomed")) {   // a new user: the welcome page first
+    location.replace("/welcome");
+    return;
+  }
+  $("version").textContent = `Psort ${opt.version} · ${opt.categories.join(", ")}`;
+  checkUpdate();
   const L = opt.listings;
   $("testbanner").classList.toggle("hidden", !opt.test_mode);
   const fmt = (d) => new Date(d.date + "T12:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"});
@@ -137,6 +143,19 @@ async function showStart() {
     b.onclick = () => openList(ll.id);
     r.append(b);
   }
+}
+
+/** Say when a newer Psort exists (asked once per start screen; silent when offline). */
+async function checkUpdate() {
+  try {
+    const u = await call("/api/update");
+    if (!u.newer) return;
+    const box = $("update");
+    box.replaceChildren("Psort " + u.newer.version + " is available (you have " + u.current + "). ",
+      el("a", {href: u.newer.url, target: "_blank", rel: "noopener"}, "Download it"),
+      " — your data is kept when you install it.");
+    box.classList.remove("hidden");
+  } catch (e) { /* no update information */ }
 }
 
 async function newList(body) {
@@ -464,5 +483,9 @@ document.addEventListener("DOMContentLoaded", () => {
       else actions[b.dataset.act]();
     });
   });
-  showStart().catch((e) => { $("status").textContent = "⚠ " + e.message; });
+  const asked = new URLSearchParams(location.search).get("list");   // /?list=ID (from the welcome page)
+  if (asked) {
+    history.replaceState(null, "", "/");
+    openList(parseInt(asked, 10)).catch((e) => { showStart(); toast("⚠ " + e.message, 4000); });
+  } else showStart().catch((e) => { $("status").textContent = "⚠ " + e.message; });
 });

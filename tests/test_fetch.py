@@ -34,7 +34,7 @@ RSS = """<rss xmlns:arxiv="http://arxiv.org/schemas/atom"><channel>
   <item><link>https://arxiv.org/abs/2612.00001</link><arxiv:announce_type>new</arxiv:announce_type></item>
 </channel></rss>"""
 
-CFG = {"arxiv": {"categories": ["astro-ph*"], "rss_feeds": ["astro-ph"], "delay_seconds": 0,
+CFG = {"arxiv": {"categories": ["astro-ph*"], "delay_seconds": 0,
                  "page_size": 2, "user_agent": "psort-test"}}
 
 
@@ -164,3 +164,16 @@ def test_fetch_ids_in_chunks(con, monkeypatch):
     found = fetch.fetch_ids(con, CFG, ids + ids[:3])      # duplicates are dropped
     assert len(queries) == 2 and len(queries[0]["id_list"].split(",")) == 100
     assert found == {"2612.00000", "2612.00100"}
+
+
+def test_rss_feeds_from_categories():
+    assert fetch.rss_feeds(["astro-ph*"]) == ["astro-ph"]
+    assert fetch.rss_feeds(["astro-ph.GA", "astro-ph.SR", "gr-qc"]) == ["astro-ph.GA", "astro-ph.SR", "gr-qc"]
+    assert fetch.rss_feeds(["astro-ph.GA", "astro-ph*"]) == ["astro-ph"]          # the archive covers it
+
+
+def test_in_categories():
+    assert fetch.in_categories(["gr-qc", "astro-ph.HE"], ["astro-ph*"])
+    assert fetch.in_categories(["astro-ph.GA"], ["astro-ph.GA", "gr-qc"])
+    assert not fetch.in_categories(["astro-ph.CO"], ["astro-ph.GA"])
+    assert not fetch.in_categories([], ["astro-ph*"])

@@ -72,11 +72,15 @@ The other pages (links in the top bar):
   training.
 - **Stats**: where the papers of each tier ended up in each list, so you can see whether the ranking improves.
 - **Training data**: switch whole lists or library imports on or off for training, retrain now, add a
-  bibliography, edit keywords, choose the language models, back up and restore, export all ratings as CSV.
+  bibliography, edit keywords, back up and restore, export all ratings as CSV.
+- **Settings**: arXiv categories, language models, exploration and learning parameters, the update check.
+
+The first time, a welcome page asks for your arXiv categories, a bibliography and keywords, then prepares
+your first list.
 
 **Language models.** Psort compares papers with two language models, downloaded once the first time it needs
 them (about 440 MB; a progress bar shows it). They run on your computer's processor: preparing a day's list
-takes under a minute. On the Training data page you can switch off SPECTER2, the larger contribution to the
+takes under a minute. In Settings you can switch off SPECTER2, the larger contribution to the
 ranking before you have rated many papers: Psort then downloads half as much and works twice as fast.
 
 ## Your data
@@ -119,7 +123,8 @@ the GitHub release `models-1`; Psort downloads them into `models/` in the defaul
 (`$PSORT_MODELS_DIR` to change it).
 
 Settings: defaults in `src/psort/defaults.toml`; changed values are stored in the database
-(`GET` / `PUT /api/settings`). `./scripts/install-desktop.sh --browser` installs a launcher that runs the
+(Settings page, `GET` / `PUT /api/settings`). `psort --selftest` checks an installation (window, pages,
+libraries) on an empty data folder. `./scripts/install-desktop.sh --browser` installs a launcher that runs the
 server in the background and opens the browser. Design and roadmap: [PLAN.md](PLAN.md).
 
 License: MIT (see [LICENSE](LICENSE)); changes: [CHANGELOG.md](CHANGELOG.md).

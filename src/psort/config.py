@@ -7,6 +7,7 @@ load() returns one dict: {section: {key: value}} plus
 """
 import json
 import os
+import re
 import tomllib
 from pathlib import Path
 
@@ -67,6 +68,39 @@ def _check(where, value, default):
     return value
 
 
+CATEGORY = re.compile(r"^[a-z][a-z-]*(\.[A-Za-z-]+)?\*?$")      # astro-ph, astro-ph.GA, astro-ph*, gr-qc
+
+
+def _check_categories(value):
+    if not value:
+        raise SettingsError("arxiv.categories: choose at least one category")
+    bad = [c for c in value if not CATEGORY.match(c)]
+    if bad:
+        raise SettingsError(f"arxiv.categories: not an arXiv category: {', '.join(bad)} "
+                            "(examples: astro-ph, astro-ph.GA, gr-qc, physics.space-ph)")
+    return list(dict.fromkeys(value))
+
+
+def _rule(ok, message):
+    """A check: the value if ok(value), else SettingsError(message)."""
+    def check(value):
+        if not ok(value):
+            raise SettingsError(message)
+        return value
+    return check
+
+
+# Checks beyond the type of the default.
+EXTRA_CHECKS = {
+    ("arxiv", "categories"): _check_categories,
+    ("arxiv", "delay_seconds"): _rule(lambda v: v >= 3, "arXiv asks for at least 3 s between requests"),
+    ("learning", "half_life_long_days"): _rule(lambda v: v > 0, "a half-life must be positive"),
+    ("learning", "half_life_short_days"): _rule(lambda v: v > 0, "a half-life must be positive"),
+    ("learning", "short_weight"): _rule(lambda v: v <= 1, "the short-memory share is between 0 and 1"),
+    ("learning", "C"): _rule(lambda v: v > 0, "C must be positive"),
+}
+
+
 def save(con, changes):
     """Store {section: {key: value}}. A value equal to the default removes the user's value.
     Unknown keys or wrong types raise SettingsError, and then nothing is stored."""
@@ -76,7 +110,10 @@ def save(con, changes):
         for key, value in values.items():
             if key not in base.get(section, {}):
                 raise SettingsError(f"unknown setting {section}.{key}")
-            rows.append((section, key, _check(f"{section}.{key}", value, base[section][key])))
+            value = _check(f"{section}.{key}", value, base[section][key])
+            if (section, key) in EXTRA_CHECKS:
+                value = EXTRA_CHECKS[section, key](value)
+            rows.append((section, key, value))
     for section, key, value in rows:
         if value == base[section][key]:
             con.execute("DELETE FROM settings WHERE section = ? AND key = ?", (section, key))

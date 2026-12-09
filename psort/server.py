@@ -271,7 +271,7 @@ def undo_vote(vote_id: int):
 class Open(BaseModel):
     paper_id: str
     list_id: int | None = None
-    kind: str = "pdf"
+    kind: str = "star"
 
 
 @app.post("/api/open")

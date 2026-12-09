@@ -363,11 +363,11 @@ function prev() {
   render();
 }
 
-function setStar(on, kind = "star") {
+function setStar(on) {
   const p = S.items[S.pos];
   if (!!p.opened === on) return;
   p.opened = on;
-  if (on) write("/api/open", {paper_id: p.id, list_id: S.list.id, kind});
+  if (on) write("/api/open", {paper_id: p.id, list_id: S.list.id, kind: "star"});
   else write(`/api/unopen/${p.id}`, {});
   renderState();
 }
@@ -377,7 +377,6 @@ function openLink(kind) {
   const u = urls(p)[kind];
   if (!u) return toast("no link for this paper");
   openTab(u);
-  setStar(true, kind);
 }
 
 // ------------------------------------------------------------------ search

@@ -96,6 +96,6 @@ jobs:
         run: |
           for f in ~/.local/share/psort-hello ~/Library/"Application Support"/psort-hello \
                    "$LOCALAPPDATA/psort-hello"; do
-            [ -d "$f" ] && cat "$f"/selftest.txt "$f"/log.txt 2>/dev/null
+            cat "$f"/selftest.txt "$f"/log.txt 2>/dev/null || true
           done
           true

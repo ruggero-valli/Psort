@@ -1,17 +1,18 @@
 # Psort packaging prototype (R1): built into installers with BeeWare Briefcase.
 #   briefcase dev                      run from source
 #   briefcase build && briefcase package --adhoc-sign
+# proxy-tools (needed by pywebview) has no wheel: build one first and point pip at it,
+#   pip wheel --no-deps proxy-tools -w wheels && export PIP_FIND_LINKS=$PWD/wheels
 # CI: .github/workflows/r1-prototype.yml
 
 [tool.briefcase]
-project_name = "Psort Hello"
+project_name = "psort-hello"
 bundle = "io.github.ruggero-valli"
 version = "0.0.1"
 url = "https://github.com/ruggero-valli/Psort"
 license = "MIT"
 license-files = ["LICENSE"]
-author = "Ruggero Valli"
-author_email = "17302635+ruggero-valli@users.noreply.github.com"
+authors = [{name = "Ruggero Valli", email = "17302635+ruggero-valli@users.noreply.github.com"}]
 
 [tool.briefcase.app.psorthello]
 formal_name = "Psort Hello"

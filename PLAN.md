@@ -154,6 +154,10 @@ changed, so opening it while editing runs half-finished code on the real data. U
 - SPECTER2 vs bge only: decide with ≥ 1 month of tier votes (`psort evaluate --models bge`). So far: level once
   trained, SPECTER2 clearly better at cold start (§2.4); so perhaps SPECTER2 for new users and an offer to
   switch it off after a few weeks.
+- int8 models: half the download (220 MB for both) and ~2× faster embedding (a day's list ~20 s instead of
+  ~45 s), for a small loss on every metric, largest at cold start (§2.4). Re-evaluate with more votes, or if
+  friends find the download or the wait too long. Switching means re-embedding all papers (a new release
+  `models-2` and a model-version check on the stored embeddings).
 - Fit the long/short memory mix on held-out votes instead of 50/50 (needs months of votes).
 - If star metrics plateau: cross-list pairs (a star vs non-stars of other lists of the same weeks) and weak pairs
   "star > unseen papers far below it".

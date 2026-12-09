@@ -1,5 +1,10 @@
-"""FastAPI backend: JSON API + static UI (web/)."""
+"""FastAPI backend: JSON API + static UI (web/).
+
+The data folder comes from paths.data_dir() (PSORT_DATA_DIR, set by `psort serve`); the user's settings are
+read from the database when the server starts and after each change.
+"""
 import json
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -10,10 +15,18 @@ from pydantic import BaseModel
 
 from . import __version__, authors, backup, bibfiles, config, db, embed, fetch, imports, learn, ranker, schedule
 
-CFG = config.load()
-WEB = config.ROOT / "web"
+CFG = config.load()                                # paths only: no database is opened on import
+WEB = Path(__file__).with_name("web")
 MODEL_FILE = learn.model_path(CFG["data"]["db"])   # test mode has its own model file
-app = FastAPI(title="Psort")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    config.apply(CFG, con())
+    yield
+
+
+app = FastAPI(title="Psort", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -481,6 +494,24 @@ def exclude_list(list_id: int, req: Exclude):
 
 class Keywords(BaseModel):
     keywords: list[str]
+
+
+@app.get("/api/settings")
+def get_settings():
+    c = con()
+    return {"values": {s: CFG[s] for s in config.defaults()}, "defaults": config.defaults(),
+            "changed": config.user_values(c), "data_dir": CFG["data"]["dir"]}
+
+
+@app.put("/api/settings")
+def put_settings(changes: dict[str, dict]):
+    c = con()
+    try:
+        config.save(c, changes)
+    except config.SettingsError as e:
+        raise HTTPException(400, str(e))
+    config.apply(CFG, c)
+    return get_settings()
 
 
 @app.get("/api/keywords")

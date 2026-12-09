@@ -16,3 +16,4 @@ dependencies:
       - torch
       - sentence-transformers
       - adapters        # needed to load the SPECTER2 proximity adapter
+      - -e .            # psort itself, from src/

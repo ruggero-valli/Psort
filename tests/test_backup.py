@@ -33,7 +33,7 @@ def test_export_and_restore(world, tmp_path):
     assert c2.execute("SELECT paper_id, vote FROM votes").fetchall()[0][:] == (world.arxiv[0], 3)
     assert c2.execute("SELECT COUNT(*) FROM active_library").fetchone()[0] == len(world.library)
     assert not model.exists()                                 # retrained from the restored ratings
-    assert len(list((tmp_path / "other").glob("psort.sqlite.before-restore-*.bak"))) == 1
+    assert not list((tmp_path / "other").glob("*.bak"))       # it was empty: nothing to save
 
 
 def test_export_without_embeddings_is_smaller(world, tmp_path):

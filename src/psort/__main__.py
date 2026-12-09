@@ -1,23 +1,28 @@
-"""Command line: python -m psort <command> ...
+"""Command line: psort [--data-dir DIR] <command> ...
 
   fetch --latest              latest announcement (new + cross-listed)
   fetch --last N              papers submitted in the last N days
   fetch --from D --to D       papers submitted in a date range (YYYY-MM-DD, inclusive)
-  import [FILE] [--name N]    add a .bib / .ris file to your library (no FILE: data/zotero_library.jsonl)
+  import [FILE] [--name N]    add a .bib / .ris file to your library (no FILE: zotero_library.jsonl
+                              in the data folder)
   embed                       compute missing embeddings (specter2, bge; GPU if available)
-  serve [--port P] [--test]   start the web UI (opens the browser); --test = sandbox copy of the DB
+  serve [--port P] [--test]   start the web UI (opens the browser); --test = sandbox copy of the data
   train                       train the ranking model on your votes (also automatic in the UI)
   evaluate [--drop ...]       cross-validated comparison: learned model vs library similarity
   stats                       database summary
   export [FILE] [--no-embeddings]   back up everything into one .psort file (to move to another computer)
-  restore FILE                replace all data with a .psort backup (the current data is saved first)
+  restore FILE                replace all data with a .psort backup or a psort.sqlite database
+                              (the current data is saved first)
+
+The data folder: --data-dir, else $PSORT_DATA_DIR, else the per-user folder (see paths.py).
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 from datetime import timedelta
 
-from . import config, db, fetch, imports
+from . import config, db, fetch, imports, paths
 
 
 def _progress(done, total):
@@ -47,7 +52,7 @@ def cmd_import(con, cfg, a):
     if a.file:
         rep = imports.import_file(con, cfg, a.file, name=a.name, complete=not a.no_complete, progress=_progress)
     else:
-        rep = imports.run(con, cfg, config.ROOT / "data", complete=not a.no_complete, progress=_progress)
+        rep = imports.run(con, cfg, cfg["data"]["dir"], complete=not a.no_complete, progress=_progress)
     missing = rep.pop("not_found_on_arxiv", [])
     for k, v in rep.items():
         print(f"  {k}: {v}")
@@ -93,24 +98,32 @@ def cmd_serve(con, cfg, a):
     import threading
     import webbrowser
 
-    import os
     import sqlite3
 
     import uvicorn
+
+    from . import learn
     if a.test:
-        test_db = config.test_db_path(cfg["data"]["db"])
+        test_dir = paths.test_dir(cfg["data"]["dir"])
+        test_db = paths.db_path(test_dir)
         if a.reset_test or not test_db.exists():
-            for suffix in ("", "-wal", "-shm"):
-                Path(str(test_db) + suffix).unlink(missing_ok=True)
-            src = sqlite3.connect(cfg["data"]["db"])
-            dst = sqlite3.connect(test_db)
-            src.backup(dst)          # consistent copy, even with WAL
-            dst.close()
-            src.close()
+            test_dir.mkdir(parents=True, exist_ok=True)
+            for f in test_dir.glob(paths.DB_NAME + "*"):
+                f.unlink()
+            learn.model_path(test_db).unlink(missing_ok=True)
+            if Path(cfg["data"]["db"]).exists():
+                src = sqlite3.connect(cfg["data"]["db"])
+                dst = sqlite3.connect(test_db)
+                src.backup(dst)          # consistent copy, even with WAL
+                dst.close()
+                src.close()
             print(f"TEST MODE: fresh copy of the database -> {test_db}")
         else:
             print(f"TEST MODE: using existing test copy {test_db} (--reset-test for a fresh one)")
         os.environ["PSORT_TEST"] = "1"
+        os.environ[paths.ENV] = str(test_dir)
+    else:
+        os.environ[paths.ENV] = cfg["data"]["dir"]       # the server (imported below) reads it
     port = a.port or cfg["server"]["port"]
     url = f"http://127.0.0.1:{port}/"
     if not a.no_browser:
@@ -159,6 +172,7 @@ def cmd_stats(con, cfg, a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="psort")
+    ap.add_argument("--data-dir", help=f"data folder (default: ${paths.ENV} or {paths.default_data_dir()})")
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch")
     f.add_argument("--latest", action="store_true")
@@ -189,10 +203,12 @@ def main(argv=None):
     r.add_argument("--yes", action="store_true", help="don't ask for confirmation")
     a = ap.parse_args(argv)
 
-    cfg = config.load()
+    if a.data_dir:
+        os.environ[paths.ENV] = str(Path(a.data_dir).expanduser().resolve())
     # `serve` opens its own connections (to the sandbox copy with --test): never open the real DB here,
     # or a schema migration would run on it even in test mode.
-    con = None if a.cmd == "serve" else db.connect(cfg["data"]["db"])
+    con = None if a.cmd == "serve" else db.connect(paths.db_path())
+    cfg = config.load(con)
     {"fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed, "serve": cmd_serve,
      "train": cmd_train, "evaluate": cmd_evaluate, "stats": cmd_stats, "export": cmd_export,
      "restore": cmd_restore}[a.cmd](con, cfg, a)

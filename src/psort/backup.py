@@ -5,6 +5,7 @@
 
 Embeddings can be left out (they are ~3 kB per paper and are recomputed from the text); the trained model is
 never included (it is retrained in seconds). Restoring replaces the current data, after saving a copy of it.
+A plain database file (psort.sqlite from another data folder) can be restored the same way.
 """
 import json
 import sqlite3
@@ -62,7 +63,27 @@ def export(con, out_path, embeddings=True):
     return manifest
 
 
+def is_sqlite(path):
+    with open(path, "rb") as f:
+        return f.read(16) == b"SQLite format 3\x00"
+
+
 def read_manifest(path):
+    """The backup's manifest; for a plain database file, one made from the database itself."""
+    if is_sqlite(path):
+        con = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+        try:
+            version = con.execute("PRAGMA user_version").fetchone()[0]
+            if version > db.SCHEMA_VERSION:
+                raise BackupError("this database was written by a newer Psort; please update Psort")
+            return {"format": FORMAT, "app_version": "?", "schema_version": version,
+                    "created": datetime.fromtimestamp(Path(path).stat().st_mtime, timezone.utc)
+                                       .isoformat(timespec="seconds"),
+                    "embeddings": True, "counts": _counts(con)}
+        except sqlite3.DatabaseError as e:
+            raise BackupError(f"not a Psort database ({e})")
+        finally:
+            con.close()
     try:
         with zipfile.ZipFile(path) as z:
             if not {DB_NAME, MANIFEST} <= set(z.namelist()):
@@ -76,13 +97,21 @@ def read_manifest(path):
 
 
 def restore(path, db_path, model_path=None):
-    """Replace the database at `db_path` with the backup at `path`. The current database is copied to
-    `<db>.before-restore-<time>.bak` first. Returns the manifest."""
+    """Replace the database at `db_path` with the backup (or database file) at `path`. The current database,
+    unless empty, is copied to `<db>.before-restore-<time>.bak` first. Returns the manifest."""
     manifest = read_manifest(path)
     db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=db_path.parent) as tmp:
-        with zipfile.ZipFile(path) as z:
-            z.extract(DB_NAME, tmp)
+        if is_sqlite(path):
+            src = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+            dst = sqlite3.connect(Path(tmp) / DB_NAME)
+            src.backup(dst)                              # consistent copy, even of a database in use
+            dst.close()
+            src.close()
+        else:
+            with zipfile.ZipFile(path) as z:
+                z.extract(DB_NAME, tmp)
         incoming = db.connect(Path(tmp) / DB_NAME)       # checks it and migrates an older backup
         try:
             incoming.execute("SELECT COUNT(*) FROM papers").fetchone()
@@ -90,7 +119,8 @@ def restore(path, db_path, model_path=None):
             raise BackupError(f"the backup's database is damaged ({e})")
         live = db.connect(db_path)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        db.save_copy(live, db_path.with_name(f"{db_path.name}.before-restore-{stamp}.bak"))
+        if live.execute("SELECT EXISTS (SELECT 1 FROM papers)").fetchone()[0]:     # nothing to save otherwise
+            db.save_copy(live, db_path.with_name(f"{db_path.name}.before-restore-{stamp}.bak"))
         incoming.backup(live)                            # page-by-page copy into the live database
         incoming.close()
         live.close()

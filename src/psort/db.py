@@ -135,6 +135,14 @@ CREATE TABLE IF NOT EXISTS keywords (
     phrase TEXT NOT NULL UNIQUE COLLATE NOCASE
 );
 
+-- Settings the user changed (the defaults are in defaults.toml); value is JSON.
+CREATE TABLE IF NOT EXISTS settings (
+    section TEXT NOT NULL,
+    key     TEXT NOT NULL,
+    value   TEXT NOT NULL,
+    PRIMARY KEY (section, key)
+);
+
 CREATE TABLE IF NOT EXISTS embeddings (
     paper_id TEXT NOT NULL REFERENCES papers(id),
     model    TEXT NOT NULL,
@@ -152,7 +160,7 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Relative votes (1 much lower .. 5 much higher) -> tiers (1 not for me, 2 neutral, 3 interesting).
 # In the votes cast before the change, no paper voted 1 or 2 was ever starred; 3 and 4/5 were.

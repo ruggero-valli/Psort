@@ -1,7 +1,5 @@
-# Psort configuration. Paths are relative to the project folder.
-
-[data]
-db = "data/psort.sqlite"
+# Psort settings: the defaults. Values changed by the user are stored in the database (table `settings`)
+# and override these; a key that is not here cannot be set.
 
 [arxiv]
 # Papers are fetched if ANY of their categories matches (so cross-listings are included).

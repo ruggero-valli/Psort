@@ -19,7 +19,12 @@ the data format may still change (the database is migrated automatically, after 
 - A busy indicator while Psort works (ranking a new list, retraining, imports, backups, stats).
 - **Keywords**, edited on the Training data page (one phrase per line), replace the `preferences` file. They
   shape the ranking until there are ratings and explain why a paper is in a list.
-- Unit tests (offline, no language models).
+- Unit tests (offline, no language models), run on Linux, macOS and Windows.
+- **Data folder per user** (`~/.local/share/psort`, `~/Library/Application Support/Psort`, `%LOCALAPPDATA%\Psort`),
+  or any folder with `--data-dir` / `PSORT_DATA_DIR`. `psort restore` also takes a `psort.sqlite`, to move a
+  database into another folder.
+- **Settings** stored in the database (so they travel with backups), over the defaults shipped with Psort;
+  `GET` / `PUT /api/settings`.
 - MIT license.
 
 ### Changed
@@ -39,7 +44,11 @@ the data format may still change (the database is migrated automatically, after 
 - Opening the PDF (`p`) or the arXiv page (`o`) no longer marks a paper "to read"; only `4`, `s` and the ☆ do.
   So `4` after opening a paper stars it and moves on, instead of removing a star set by the opening.
 
+- The code lives in `src/psort/`, the pages inside the package; the language models are an optional extra
+  (`pip install psort[embed]`). The test sandbox (`serve --test`) is `test/` inside the data folder.
+
 ### Removed
+- `config.toml`: its defaults ship with Psort (`defaults.toml`), changes are stored in the database.
 - The `preferences` file and its levels.
 - Relative voting (1–5 = much lower … much higher), preference-topic features of the learned model,
   `--config`, `fetch --force`, `train --C`, `embed --model`, one-off development scripts.

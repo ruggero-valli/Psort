@@ -1,0 +1,50 @@
+# The user guide: https://ruggero-valli.github.io/Psort/ (built by .github/workflows/docs.yml)
+#   pip install mkdocs-material && mkdocs serve     preview at http://127.0.0.1:8000
+site_name: Psort user guide
+site_url: https://ruggero-valli.github.io/Psort/
+site_description: Psort sorts each day's new arXiv papers by how likely you are to want to read them.
+repo_url: https://github.com/ruggero-valli/Psort
+repo_name: ruggero-valli/Psort
+edit_uri: ""
+copyright: Psort is free software under the MIT license.
+
+theme:
+  name: material
+  logo: logo.svg
+  favicon: logo.svg
+  features:
+    - navigation.sections
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: {icon: material/weather-sunny, name: Light mode}
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.keys
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Install: install.md
+  - First start: first-start.md
+  - Every day: daily.md
+  - The other pages: pages.md
+  - How Psort learns: learning.md
+  - Your data and privacy: data.md
+  - Questions and problems: faq.md

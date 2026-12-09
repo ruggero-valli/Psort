@@ -1,0 +1,60 @@
+# Install
+
+Download the installer for your computer from the
+[latest release](https://github.com/ruggero-valli/Psort/releases/latest), under **Assets**:
+
+| Computer | File |
+|---|---|
+| Mac with Apple Silicon (M1 or later) | `Psort-<version>.dmg` |
+| Windows 10 or 11 | `Psort-<version>.msi` |
+| Ubuntu 24.04, Debian 13 or similar | `psort_<version>-1~ubuntu-noble_amd64.deb` |
+
+Psort needs about 700 MB of disk: 250 MB for the app, 440 MB for its language models (downloaded the first
+time you open a list), and a few tens of MB for your data.
+
+The installers are not signed with an Apple or Microsoft certificate, which costs money every year. So
+your computer warns you the first time. These are the steps to get past the warning.
+
+=== "Mac"
+
+    1. Open the `.dmg` and drag **Psort** into **Applications**.
+    2. Open Psort from Applications. macOS says it cannot check Psort for malicious software; click **Done**
+       (or **OK**).
+    3. Open **System Settings → Privacy & Security**, scroll down to "Psort was blocked…" and click
+       **Open Anyway**, then confirm with your password.
+
+    From then on Psort opens normally. Intel Macs are not supported yet.
+
+=== "Windows"
+
+    1. Double-click the `.msi`. If Windows shows "Windows protected your PC", click **More info**, then
+       **Run anyway**.
+    2. Follow the installer. Psort is installed for your user only; no administrator rights are needed.
+    3. Start Psort from the Start menu.
+
+=== "Linux"
+
+    In a terminal, in the folder where you downloaded the file:
+
+    ```bash
+    sudo apt install ./psort_*.deb
+    ```
+
+    This also installs the libraries Psort needs (GTK and WebKitGTK). Start Psort from the applications menu,
+    or with `psort` in a terminal.
+
+## Updating
+
+When a new version is out, Psort says so on its start screen (you can switch this off in
+[Settings](pages.md#settings)). Download the new installer and install it over the old one, as above. Your
+data stays where it is; if the new version stores it differently, Psort converts it the first time it starts
+and keeps a copy of the old database.
+
+## Uninstalling
+
+- **Mac**: move Psort from Applications to the Bin.
+- **Windows**: Settings → Apps → Psort → Uninstall.
+- **Linux**: `sudo apt remove psort`.
+
+Uninstalling leaves your data in place, in case you reinstall. To remove it too, delete the data folder
+([where it is](data.md#where-your-data-is)).

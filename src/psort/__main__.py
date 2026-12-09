@@ -1,4 +1,6 @@
-"""Command line: psort [--data-dir DIR] <command> ...
+"""Command line: psort [--data-dir DIR] [<command> ...]
+
+  (no command), app           open Psort in its own window
 
   fetch --latest              latest announcement (new + cross-listed)
   fetch --last N              papers submitted in the last N days
@@ -132,6 +134,14 @@ def cmd_serve(con, cfg, a):
     uvicorn.run("psort.server:app", host="127.0.0.1", port=port, log_level="warning")
 
 
+def cmd_app(con, cfg, a):
+    from . import app
+    os.environ[paths.ENV] = cfg["data"]["dir"]          # the server (imported by app) reads it
+    app.run(debug=a.debug)
+    sys.stdout.flush()
+    os._exit(0)          # at once: a normal interpreter exit can crash in GTK while the server thread runs
+
+
 def cmd_train(con, cfg, a):
     from . import learn
     if learn.train(con, learn.model_path(cfg["data"]["db"]), cfg) is None:
@@ -173,7 +183,9 @@ def cmd_stats(con, cfg, a):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="psort")
     ap.add_argument("--data-dir", help=f"data folder (default: ${paths.ENV} or {paths.default_data_dir()})")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd")
+    w = sub.add_parser("app", help="open Psort in its own window (the default)")
+    w.add_argument("--debug", action="store_true", help="allow the web inspector (right-click → Inspect)")
     f = sub.add_parser("fetch")
     f.add_argument("--latest", action="store_true")
     f.add_argument("--last", type=int)
@@ -202,14 +214,16 @@ def main(argv=None):
     r.add_argument("file")
     r.add_argument("--yes", action="store_true", help="don't ask for confirmation")
     a = ap.parse_args(argv)
+    if a.cmd is None:
+        a.cmd, a.debug = "app", False
 
     if a.data_dir:
         os.environ[paths.ENV] = str(Path(a.data_dir).expanduser().resolve())
     # `serve` opens its own connections (to the sandbox copy with --test): never open the real DB here,
     # or a schema migration would run on it even in test mode.
-    con = None if a.cmd == "serve" else db.connect(paths.db_path())
+    con = None if a.cmd in ("serve", "app") else db.connect(paths.db_path())
     cfg = config.load(con)
-    {"fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed, "serve": cmd_serve,
+    {"app": cmd_app, "fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed, "serve": cmd_serve,
      "train": cmd_train, "evaluate": cmd_evaluate, "stats": cmd_stats, "export": cmd_export,
      "restore": cmd_restore}[a.cmd](con, cfg, a)
 

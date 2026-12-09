@@ -13,12 +13,18 @@ pip install -e . --no-deps                           # only for an env created b
 
 ## Usage
 
-Desktop launcher (once): `./scripts/install-desktop.sh` adds "Psort" to the applications menu
-(`--desktop` also puts it on the Desktop). It starts the server in the background if it is not running and opens
-the browser; right-click → "Stop Psort server" stops it.
+Psort opens in its own window: `./scripts/psort-app.sh` (or `python -m psort`). Once,
+`./scripts/install-desktop.sh` adds "Psort App" to the applications menu (`--desktop` also puts it on the
+Desktop). It uses the per-user data folder (below); closing the main window ends Psort. Reading list, History,
+Stats and Training data open in their own windows; PDF and arXiv links open in your browser; exports and backups
+ask where to save. Linux needs WebKitGTK (`sudo apt install gir1.2-webkit2-4.1`, or `-4.0` on Ubuntu 22.04).
+
+In the browser instead (development): `./run.sh` serves the project's `data/` folder;
+`./scripts/install-desktop.sh --browser` installs the old launcher ("Psort": server in the background + the
+browser; right-click → "Stop Psort server").
 
 ```bash
-./run.sh                                             # start the UI (http://127.0.0.1:8765)
+./run.sh                                             # the UI in the browser (http://127.0.0.1:8765)
 ./run.sh --test                                      # sandbox: works on data/test/, a copy of the data;
                                                      # nothing reaches the real DB (--reset-test = fresh copy)
 ```

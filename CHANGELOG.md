@@ -19,6 +19,9 @@ the data format may still change (the database is migrated automatically, after 
 - A busy indicator while Psort works (ranking a new list, retraining, imports, backups, stats).
 - **Keywords**, edited on the Training data page (one phrase per line), replace the `preferences` file. They
   shape the ranking until there are ratings and explain why a paper is in a list.
+- **Psort in its own window** (`psort`, `scripts/psort-app.sh`, menu entry "Psort App"): no browser and no
+  server to start or stop. Reading list, History, Stats and Training data open in their own windows, PDF and
+  arXiv links in the browser, exports and backups through a Save dialog.
 - Unit tests (offline, no language models), run on Linux, macOS and Windows.
 - **Data folder per user** (`~/.local/share/psort`, `~/Library/Application Support/Psort`, `%LOCALAPPDATA%\Psort`),
   or any folder with `--data-dir` / `PSORT_DATA_DIR`. `psort restore` also takes a `psort.sqlite`, to move a

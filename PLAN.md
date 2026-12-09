@@ -547,5 +547,11 @@ Level with the relative-vote numbers of §2.6; three tier lists are too few to t
   embeddings.
 - ✅ Tests on Linux / macOS / Windows × Python 3.11 / 3.12 (`.github/workflows/tests.yml`); `tests/data/` was
   git-ignored by mistake (the `data/` rule) and is now tracked.
+- ✅ The app window (`app.py`, ahead of R3/R7): pywebview, server in the same process on a free port;
+  `web/desktop.js` sends own pages "in a new tab" to new windows, other links to the system browser, downloads
+  to a Save dialog. `psort` without a command opens it. Dev install on Linux: conda `pygobject` + `gtk3` in the
+  psort env, WebKitGTK typelibs from the system (`scripts/psort-app.sh` sets `GI_TYPELIB_PATH`); conda's
+  gdk-pixbuf reads no SVG, so the window icon is `logo.png`. Exit with `os._exit` (a normal exit can crash in
+  GTK while the server thread runs).
 - ⏳ Background jobs with progress (fetch / embed / train without blocking requests).
 - Schema 4 cannot be opened by the code on `main` (schema 3): run R2 code only on copies until it is merged.

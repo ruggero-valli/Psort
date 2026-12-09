@@ -1,36 +1,32 @@
 # Psort
 
-Personal arXiv (astro-ph) paper sorter: fetches papers, ranks them by learned interest,
-and shows them one at a time in a keyboard-driven browser UI.
+Psort sorts each day's new arXiv astro-ph papers by how likely you are to want to read them, and shows them to
+you one at a time. You rate each paper with one key; Psort learns from your ratings and from your own
+bibliography, so the papers worth reading move to the top of the list. Everything runs on your computer.
 
-## Setup
+## Install
+
+Installers for Mac, Windows and Linux are on the way. Until then Psort runs from this repository, with
+[mamba](https://mamba.readthedocs.io) (or conda):
 
 ```bash
-mamba env create -f environment.yml                  # also installs psort itself (editable, from src/)
+mamba env create -f environment.yml
 mamba activate psort
-pip install -e . --no-deps                           # only for an env created before the src/ layout
+./scripts/install-desktop.sh            # adds "Psort App" to the applications menu (--desktop: also on the Desktop)
 ```
 
-## Usage
+On Linux the window needs WebKitGTK: `sudo apt install gir1.2-webkit2-4.1` (`-4.0` on Ubuntu 22.04).
 
-Psort opens in its own window: `./scripts/psort-app.sh` (or `python -m psort`). Once,
-`./scripts/install-desktop.sh` adds "Psort App" to the applications menu (`--desktop` also puts it on the
-Desktop). It uses the per-user data folder (below); closing the main window ends Psort. Reading list, History,
-Stats and Training data open in their own windows; PDF and arXiv links open in your browser; exports and backups
-ask where to save. Linux needs WebKitGTK (`sudo apt install gir1.2-webkit2-4.1`, or `-4.0` on Ubuntu 22.04).
+Start Psort from the menu, or with `./scripts/psort-app.sh`. It opens in its own window; closing the window
+ends it.
 
-In the browser instead (development): `./run.sh` serves the project's `data/` folder;
-`./scripts/install-desktop.sh --browser` installs the old launcher ("Psort": server in the background + the
-browser; right-click → "Stop Psort server").
+## How it works
 
-```bash
-./run.sh                                             # the UI in the browser (http://127.0.0.1:8765)
-./run.sh --test                                      # sandbox: works on data/test/, a copy of the data;
-                                                     # nothing reaches the real DB (--reset-test = fresh copy)
-```
+**Lists.** On the start screen, choose which papers to see: the latest arXiv announcement, the last few, or a
+range of dates. Psort downloads what it does not have yet and ranks it. Papers you have already rated are
+left out (a checkbox brings them back).
 
-Paper view: rate each paper in one of four tiers and move on. The ranking learns to put the papers you want
-to read first, then the interesting ones, then the rest.
+**Rating.** Each paper goes in one of four tiers, and the next paper comes up:
 
 | Key | Tier |
 |---|---|
@@ -39,59 +35,82 @@ to read first, then the interesting ones, then the rest.
 | `3` 👍 | interesting, but not to read now |
 | `4` ★ | to read: stars the paper and puts it on the reading list |
 
-`p` and `o` open the PDF and the arXiv page in a background tab without rating the paper; ☆/★ next to the
-title (or `s`) toggles "to read" without moving on. A paper has one tier: voting 1–3 on a starred paper removes the star. Your choice stays
-highlighted when you go back; choosing it again removes it. `←`/`→` (or space) move without rating.
-Search (top bar) filters the current list (× cancels it); "Psort" in the top bar goes home.
+You do not have to finish a list: papers you did not reach count as unrated, not as uninteresting. The
+ranking cares most about the top of the list, so a paper to read that ends up low counts much more than a
+mix-up between neutral and "not for me" papers.
 
-The tiers are weighted by how much a mistake costs when you read the list from the top: a paper to read that
-ends up low counts 7× as much as a neutral one ranked above a "not for me" one.
+**Your library.** Export your bibliography from Zotero, Mendeley, JabRef, BibDesk, Paperpile, ADS… as BibTeX
+(`.bib`) or RIS (`.ris`) and add it on the Training data page. Psort looks for papers similar to the ones in your
+library and by the same authors. Before you have rated anything, that is the whole ranking, so importing a
+library is the best first step. Each file you add is a separate import; you can switch it off or remove it.
 
-Other pages (links in the top bar): **Reading list** (select papers, "Mark as read" keeps them in the "to read"
-tier, "Remove star" takes them out; ⤓ BibTeX exports them), **History** (every rated paper; change its tier,
-remove the rating, or keep it but not train on it), **Stats** (where the papers of each tier ended up in each
-list), **Training data** (switch whole lists or library imports on/off for training, retrain now, add a
-bibliography, back up / restore all data, export ratings as CSV).
+**Keywords** (Training data page, one phrase per line) also help rank papers before you have rated any.
 
-Library: papers you saved elsewhere. Export your library from Zotero, Mendeley, JabRef, BibDesk, Paperpile,
-ADS… as BibTeX (`.bib`) or RIS (`.ris`) and add it on the Training data page (or `psort import FILE`). The ranking
-looks for papers similar to your library and by the same authors; before your first ratings that is the whole
-ranking. Each file is its own import and can be switched off or removed.
+**Learning.** Psort retrains itself when you open a new list and your ratings have changed; this takes a few
+seconds. Older ratings gradually count less, so the ranking follows your interests as they change.
 
-Moving to another computer: Training data → "Download backup" (one `.psort` file), then "Restore from a backup"
-on the other computer (or `psort export` / `psort restore FILE`). Restoring replaces all data; a copy of the
-previous database is kept next to it.
+**Why this paper.** Under each title, a short line says why the paper is there: a keyword it matches, or an
+author who appears often in your library. Every tenth paper or so is marked *exploring*: a paper drawn from
+much lower in the ranking, so that your ratings also cover what Psort currently ranks low. Rate it like any
+other.
 
-Older ratings count less (half-lives in `[learning]` of the settings: defaults in `src/psort/defaults.toml`,
-changed values are stored in the database, `PUT /api/settings`).
+## Everyday use
 
-Background tabs: browsers switch to new tabs by default. In Firefox, set
-`browser.tabs.loadDivertedInBackground = true` in `about:config` to keep Psort in front.
+In the paper view:
 
-Command line (`--data-dir DIR` before the command chooses the data folder, see below):
+- `1`–`4` rate and move on. Your rating stays highlighted when you go back; choosing it again removes it.
+- `←` / `→` (or space) move without rating.
+- `p` / `o` open the PDF / arXiv page in your browser without rating the paper.
+- `s` or ☆ next to the title toggles "to read" without moving on.
+- The search box in the top bar filters the current list (× cancels it); "Psort" in the top bar goes home.
+
+The other pages open in their own windows:
+
+- **Reading list**: your starred papers. Select some and "Mark as read" (they still count as "to read" for
+  learning) or "Remove star"; ⤓ exports them as BibTeX.
+- **History**: every paper you rated. Change its tier, remove the rating, or keep it but leave it out of
+  training.
+- **Stats**: where the papers of each tier ended up in each list, so you can see whether the ranking improves.
+- **Training data**: switch whole lists or library imports on or off for training, retrain now, add a
+  bibliography, edit keywords, back up and restore, export all ratings as CSV.
+
+## Your data
+
+All data stays on your computer, in one folder: `~/.local/share/psort` on Linux,
+`~/Library/Application Support/Psort` on macOS, `%LOCALAPPDATA%\Psort` on Windows. Psort only goes online to
+fetch papers from arXiv and to download its language models once.
+
+To move to another computer: Training data → "Download backup" (one `.psort` file), then "Restore from a
+backup" on the other computer. Restoring replaces all data there; the previous database is kept as a copy.
+Psort also keeps a copy of the database before an update changes its format.
+
+## For developers
 
 ```bash
-python -m psort fetch --latest                       # latest announcement (new + cross-listed)
-python -m psort fetch --last 7                       # submitted in the last 7 days
-python -m psort fetch --from 2026-11-01 --to 2026-11-30
-python -m psort import my_library.bib                # add a .bib / .ris file to the library
-python -m psort import                               # (no file) load zotero_library.jsonl from the data folder
-python -m psort export [FILE] [--no-embeddings]      # back up everything into one .psort file
-python -m psort restore FILE                         # replace all data with a .psort backup or a psort.sqlite
-                                                     # (current data saved first)
-python -m psort embed                                # embed new papers (GPU)
-python -m psort train                                # retrain the ranking model (automatic in the UI)
-python -m psort evaluate [--drop bge ...]            # learned model vs library similarity (cross-validated)
-python -m psort stats
-python -m pytest tests                               # unit tests: offline, no language models, ~5 s
+./run.sh                                 # in the browser (http://127.0.0.1:8765), on the project's data/ folder
+./run.sh --test                          # sandbox: a copy of the data (--reset-test = fresh copy)
+python -m pytest tests                   # offline, no language models, ~5 s
 ```
 
-Data folder: `psort.sqlite` (papers, ratings, library, settings, embeddings), the trained model, and the copies
-saved before migrations and restores. By default one folder per user (`~/.local/share/psort` on Linux,
-`~/Library/Application Support/Psort` on macOS, `%LOCALAPPDATA%\Psort` on Windows); `--data-dir` or
-`$PSORT_DATA_DIR` chooses another. `./run.sh` and the desktop launcher use the project's `data/` (git-ignored).
-To move a database into another folder: `python -m psort --data-dir NEW restore OLD/psort.sqlite`.
-When an update changes the database format, a copy of the old database is kept next to it
-(`psort.sqlite.schema<N>.bak`) before it is migrated.
+Command line (`psort` or `python -m psort`; `--data-dir DIR` before the command, or `$PSORT_DATA_DIR`,
+chooses the data folder):
+
+```bash
+psort                                    # the app window
+psort fetch --latest                     # latest announcement (new + cross-listed)
+psort fetch --last 7                     # submitted in the last 7 days
+psort fetch --from 2026-11-01 --to 2026-11-30
+psort import FILE                        # add a .bib / .ris file to the library
+psort export [FILE] [--no-embeddings]    # back up everything into one .psort file
+psort restore FILE                       # replace all data with a .psort backup or a psort.sqlite
+psort embed                              # compute missing embeddings
+psort train                              # retrain the ranking model
+psort evaluate [--drop bge ...]          # learned model vs library similarity (cross-validated)
+psort stats
+```
+
+Settings: defaults in `src/psort/defaults.toml`; changed values are stored in the database
+(`GET` / `PUT /api/settings`). `./scripts/install-desktop.sh --browser` installs a launcher that runs the
+server in the background and opens the browser. Design and roadmap: [PLAN.md](PLAN.md).
 
 License: MIT (see [LICENSE](LICENSE)); changes: [CHANGELOG.md](CHANGELOG.md).

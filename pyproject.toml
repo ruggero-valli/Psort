@@ -1,5 +1,5 @@
 # Package metadata. Development uses the conda env (environment.yml) and ./run.sh; the installers for
-# Mac / Windows / Linux come later in the release plan (PLAN.md §9), which also replaces torch by ONNX Runtime.
+# Mac / Windows / Linux come later in the release plan (PLAN.md §3–4), which also replaces torch by ONNX Runtime.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

@@ -1,7 +1,7 @@
 # Psort
 
 Personal arXiv (astro-ph) paper sorter: fetches papers, ranks them by learned interest,
-and shows them one at a time in a keyboard-driven browser UI. See [PLAN.md](PLAN.md).
+and shows them one at a time in a keyboard-driven browser UI.
 
 ## Setup
 

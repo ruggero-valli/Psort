@@ -195,6 +195,7 @@ function setListInfo(L) {
   $("listinfo").textContent = L ? listName(L) : "";
   const searching = !!(L && L.kind === "search");
   $("topsearch").classList.toggle("active", searching);
+  $("topsearch").classList.toggle("hidden", !L);           // searching needs an open list
   $("search-cancel").classList.toggle("hidden", !searching);
   $("query").disabled = !L;
   $("query").value = searching ? L.query : "";

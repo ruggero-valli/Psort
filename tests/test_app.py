@@ -9,7 +9,7 @@ from psort import app
 
 @pytest.fixture
 def fake_webview(monkeypatch):
-    wv = types.SimpleNamespace(created=[], dialogs=[], answer=None,
+    wv = types.SimpleNamespace(dialogs=[], answer=None,
                                FileDialog=types.SimpleNamespace(SAVE="save"))
 
     class Window:
@@ -19,7 +19,6 @@ def fake_webview(monkeypatch):
 
     wv.windows = [Window()]
     wv.active_window = lambda: wv.windows[0]
-    wv.create_window = lambda title, url, **kw: wv.created.append((title, url))
     monkeypatch.setitem(sys.modules, "webview", wv)
     return wv
 
@@ -47,14 +46,6 @@ def api(client, monkeypatch):
 
     monkeypatch.setattr(app.urllib.request, "urlopen", Response)
     return app.Api("http://psort")
-
-
-def test_own_pages_open_in_new_windows(fake_webview):
-    a = app.Api("http://127.0.0.1:5")
-    a.open_page("/training")
-    a.open_page("stats?x=1")
-    assert fake_webview.created == [("Psort · Training data", "http://127.0.0.1:5/training"),
-                                    ("Psort · Stats", "http://127.0.0.1:5/stats?x=1")]
 
 
 def test_only_web_links_go_to_the_browser(monkeypatch):

@@ -1,7 +1,7 @@
 /**
- * In the Psort app window (pywebview) instead of a browser tab: Psort's own pages opened "in a new tab"
- * open in a new window, every other link opens in the system browser, and downloads go through a Save
- * dialog (desktopSave). In a browser this file does nothing.
+ * In the Psort app window (pywebview) instead of a browser tab: Psort's own pages open in the same window
+ * (also those meant for a new tab), every other link opens in the system browser, and downloads go through
+ * a Save dialog (desktopSave). In a browser this file does nothing.
  */
 const inDesktopApp = () => !!(window.pywebview && window.pywebview.api);
 
@@ -13,9 +13,9 @@ document.addEventListener("click", (e) => {
   if (url.origin === location.origin) {
     if (a.target === "_blank") {
       e.preventDefault();
-      window.pywebview.api.open_page(url.pathname + url.search);
+      location.href = url.href;
     }
-    return;                                       // same window: normal navigation
+    return;
   }
   if (url.protocol === "http:" || url.protocol === "https:") {
     e.preventDefault();

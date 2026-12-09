@@ -3,7 +3,8 @@
 window ends Psort.
 
 The pages call the `Api` below through window.pywebview.api (see web/desktop.js): Psort's own pages open in
-new windows, other links in the system browser, files are saved through a Save dialog.
+the same window, other links in the system browser, files are saved through a Save dialog. The window title
+follows the page's.
 """
 import os
 import re
@@ -19,21 +20,11 @@ from pathlib import Path
 
 from . import paths
 
-TITLES = {"/reading": "Reading list", "/history": "History", "/stats": "Stats", "/training": "Training data"}
-
-
 class Api:
     """Called from the pages. Attributes starting with _ are not exposed to JavaScript."""
 
     def __init__(self, base):
         self._base = base                               # http://127.0.0.1:<port>
-
-    def open_page(self, path):
-        import webview
-        path = "/" + str(path).lstrip("/")
-        title = TITLES.get(urllib.parse.urlsplit(path).path, "Psort")
-        webview.create_window(f"Psort · {title}", self._base + path, js_api=self, width=1100, height=850,
-                              text_select=True, zoomable=True)
 
     def open_external(self, url):
         if urllib.parse.urlsplit(str(url)).scheme in ("http", "https"):
@@ -91,7 +82,8 @@ def run(debug=False):
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     base = start_server()
     api = Api(base)
-    webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
-                          text_select=True, zoomable=True)
+    window = webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
+                                   maximized=True, text_select=True, zoomable=True)
+    window.events.loaded += lambda: window.set_title(window.evaluate_js("document.title") or "Psort")
     icon = Path(__file__).with_name("web") / "logo.png"     # SVG needs a pixbuf loader that may be missing
     webview.start(debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=str(icon))

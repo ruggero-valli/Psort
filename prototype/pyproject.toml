@@ -5,13 +5,13 @@
 
 [tool.briefcase]
 project_name = "Psort Hello"
-bundle = "io.github.psort"
+bundle = "io.github.ruggero-valli"
 version = "0.0.1"
-url = "https://github.com/psort/psort"
+url = "https://github.com/ruggero-valli/Psort"
 license = "MIT"
 license-files = ["LICENSE"]
 author = "Ruggero Valli"
-author_email = "psort@example.invalid"
+author_email = "17302635+ruggero-valli@users.noreply.github.com"
 
 [tool.briefcase.app.psorthello]
 formal_name = "Psort Hello"

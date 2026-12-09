@@ -88,13 +88,16 @@ def selftest(window, base, result):
     """The installed app works: its libraries load, the pages reach the in-process server. Results in
     `result` (ok, checks); closes the window at the end."""
     checks = result["checks"] = []
-    window.events.loaded.wait(60)                       # the window is up and has shown its first page
+    print("selftest: window started", flush=True)
+    window.events.loaded.wait(60)
+    print("selftest: first page loaded", flush=True)                       # the window is up and has shown its first page
 
     def check(name, ok, detail=""):
         checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:500]})
 
     try:
         import numpy, onnxruntime, scipy.sparse, sklearn.linear_model, tokenizers  # noqa: E401,F401
+        print("selftest: libraries imported", flush=True)
         check("libraries", True, f"onnxruntime {onnxruntime.__version__}, {onnxruntime.get_available_providers()}")
     except Exception:
         check("libraries", False, traceback.format_exc())
@@ -128,6 +131,7 @@ def run(debug=False, selftest_mode=False):
     import webview
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     base = start_server()
+    print(f"server at {base}; pywebview {getattr(webview, '__version__', '?')}", flush=True)
     api = Api(base)
     window = webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
                                    maximized=not selftest_mode, text_select=True, zoomable=True)
@@ -136,6 +140,7 @@ def run(debug=False, selftest_mode=False):
     result = {"ok": False}
     webview.start(selftest if selftest_mode else None, (window, base, result) if selftest_mode else None,
                   debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=str(icon))
+    print("window closed", flush=True)
     if selftest_mode:
         SELFTEST_FILE.write_text(json.dumps(result, indent=1), encoding="utf-8")
         return result["ok"]

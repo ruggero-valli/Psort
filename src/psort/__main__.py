@@ -198,6 +198,8 @@ def main(argv=None):
         sys.stdout = sys.stderr = open(Path(tempfile.gettempdir()) / "psort-selftest.log", "w",
                                        encoding="utf-8", buffering=1)
         print(f"psort {sys.argv!r} python {sys.version} executable {sys.executable}")
+        import faulthandler
+        faulthandler.enable(sys.stderr)                 # a crash in native code still leaves a trace
     elif sys.stdout is None:          # no console (the Windows app): messages and errors go to a log file
         log = Path(os.environ.get(paths.ENV) or paths.default_data_dir())
         log.mkdir(parents=True, exist_ok=True)

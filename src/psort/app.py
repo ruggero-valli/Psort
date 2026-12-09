@@ -136,10 +136,12 @@ def run(debug=False, selftest_mode=False):
     window = webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
                                    maximized=not selftest_mode, text_select=True, zoomable=True)
     window.events.loaded += lambda: window.set_title(window.evaluate_js("document.title") or "Psort")
-    icon = Path(__file__).with_name("web") / "logo.png"     # SVG needs a pixbuf loader that may be missing
+    # The window icon matters on Linux only (macOS and Windows take the app's). Windows would need an .ico;
+    # on Linux a PNG (an SVG needs a pixbuf loader that may be missing).
+    icon = Path(__file__).with_name("web") / "logo.png" if sys.platform.startswith("linux") else None
     result = {"ok": False}
     webview.start(selftest if selftest_mode else None, (window, base, result) if selftest_mode else None,
-                  debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=str(icon))
+                  debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=icon and str(icon))
     print("window closed", flush=True)
     if selftest_mode:
         SELFTEST_FILE.write_text(json.dumps(result, indent=1), encoding="utf-8")

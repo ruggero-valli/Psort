@@ -106,6 +106,14 @@ jobs:
               if f.exists():
                   print(f"===== {f}\n{f.read_text(errors='replace')}")
 
+      - name: Windows event log (crashes)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-WinEvent -LogName Application -MaxEvents 30 |
+            Where-Object { $_.ProviderName -match '\.NET Runtime|Application Error|Windows Error Reporting' } |
+            Format-List TimeCreated, ProviderName, Message
+
       - uses: actions/upload-artifact@v5
         if: always()
         with:

@@ -535,7 +535,7 @@ Level with the relative-vote numbers of §2.6; three tier lists are too few to t
   installs each and runs `--selftest`. Needs the repository on GitHub.
 - ⏳ First CI run; friends start the `.dmg`/`.msi` by hand (Gatekeeper / SmartScreen dialogs, link opening).
 
-### 9.8 R2 status (9 Dec 2026, branch `r2-skeleton`)
+### 9.8 R2 status (9 Dec 2026, merged into `main`; daily use switched to the app window)
 - ✅ `src/` layout, `web/` inside the package (wheel checked: pages, KaTeX, `defaults.toml` included);
   torch & co. are the optional extra `embed`.
 - ✅ Per-user data folder (`paths.py`; no platformdirs needed), `--data-dir` / `PSORT_DATA_DIR`; `serve --test`
@@ -554,4 +554,5 @@ Level with the relative-vote numbers of §2.6; three tier lists are too few to t
   gdk-pixbuf reads no SVG, so the window icon is `logo.png`. Exit with `os._exit` (a normal exit can crash in
   GTK while the server thread runs).
 - ⏳ Background jobs with progress (fetch / embed / train without blocking requests).
-- Schema 4 cannot be opened by the code on `main` (schema 3): run R2 code only on copies until it is merged.
+- Daily data moved to the per-user folder (`~/.local/share/psort`) with `restore data/psort.sqlite`; the
+  project's `data/` (schema 3) stays as it was and is used only by `./run.sh` from now on.

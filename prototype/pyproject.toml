@@ -17,6 +17,8 @@ authors = [{name = "Ruggero Valli", email = "17302635+ruggero-valli@users.norepl
 [tool.briefcase.app.psorthello]
 formal_name = "Psort Hello"
 description = "Packaging prototype for Psort"
+# icons/: Psort's logo.svg as .icns (macOS, also on the .dmg), .ico (Windows), PNGs 16–512 (Linux)
+icon = "icons/psort-hello"
 long_description = "A pywebview window showing a page served by FastAPI in the same process."
 sources = ["src/psorthello"]
 requires = [

@@ -535,7 +535,12 @@ Level with the relative-vote numbers of §2.6; three tier lists are too few to t
   (`WEBKIT_DISABLE_DMABUF_RENDERER=1`): it fails on some GPUs and can leave the window blank.
 - `.github/workflows/r1-prototype.yml`: builds `.deb` (Ubuntu 24.04), `.dmg` (Apple Silicon only), `.msi`, then
   installs each and runs `--selftest`. Needs the repository on GitHub.
-- ⏳ First CI run; friends start the `.dmg`/`.msi` by hand (Gatekeeper / SmartScreen dialogs, link opening).
+- ✅ CI: all three installers build, install and pass `--selftest`.
+- ✅ Mac by hand (9 Dec 2026, Apple Silicon, `.dmg` downloaded with the browser): Gatekeeper refuses the
+  unsigned app, *Open Anyway* in Privacy & Security starts it; opens fast; "Server reached. Start number 1";
+  link and button open the system browser; closing the window ends the process; second start says 2.
+  The `.dmg` and app showed Briefcase's default bee icon: `prototype/icons/` now holds Psort's logo.
+- ⏳ Windows `.msi` by hand (SmartScreen dialog, link opening); Mac: check the logo on the next build.
 
 ### 9.8 R2 status (9 Dec 2026, merged into `main`; daily use switched to the app window)
 - ✅ `src/` layout, `web/` inside the package (wheel checked: pages, KaTeX, `defaults.toml` included);

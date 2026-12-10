@@ -3,7 +3,7 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
-## [Unreleased] — 0.1.1.dev0
+## [0.1.1] — 2026-12-10
 
 ### Added
 - Linux installers for Ubuntu 26.04 and 22.04 (and their derivatives) besides 24.04, and a Flatpak for any

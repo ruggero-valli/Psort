@@ -86,7 +86,7 @@ function renderModel(t) {
   const btn = el("button", {textContent: "Retrain now"});
   btn.onclick = async () => {
     btn.disabled = true;
-    try { await busy("Retraining the model…", () => followJob(() => post("/api/jobs/train"))); } catch (e) { alert(e.message); }
+    try { await busy("Retraining the model…", () => followJob(() => post("/api/jobs/train"))); } catch (e) { await tell(e.message); }
     load();
   };
   box.replaceChildren(el("span", {textContent: text + stale + " "}), el("span", {className: "actions"}, btn));
@@ -104,8 +104,9 @@ function renderLists(lists) {
     const del = el("button", {textContent: "Delete", title: "delete the list and its ratings (cannot be undone)"});
     del.onclick = async () => {
       const stars = l.tiers[4] || 0;
-      if (!confirm(`Delete the list “${listName(l)}” and its ${l.n_rated} ratings?` +
-                   (stars ? ` Its ${stars} ★ papers leave your reading list.` : "") + " This cannot be undone.")) return;
+      if (!await ask(`Delete the list “${listName(l)}” and its ${l.n_rated} ratings?` +
+                     (stars ? ` Its ${stars} ★ papers leave your reading list.` : "") + " This cannot be undone.",
+                     {ok: "Delete", danger: true})) return;
       await post(`/api/training/list/${l.id}/delete`); load();
     };
     const tr = el("tr", {className: l.excluded_at ? "off" : ""});
@@ -130,7 +131,7 @@ function renderImports(imports) {
   for (const i of imports) {
     const del = el("button", {textContent: "Remove", title: "remove from the library (cannot be undone)"});
     del.onclick = async () => {
-      if (!confirm(`Remove “${i.name}” (${i.n_items} papers) from your library?`)) return;
+      if (!await ask(`Remove “${i.name}” (${i.n_items} papers) from your library?`, {ok: "Remove", danger: true})) return;
       await post(`/api/training/import/${i.id}/delete`); load();
     };
     const tr = el("tr", {className: i.excluded_at ? "off" : ""},
@@ -173,7 +174,7 @@ function renderKeywords(list) {
 document.getElementById("savekw").onclick = async () => {
   const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
                                           body: JSON.stringify({keywords: keywords.value()})});
-  if (!r.ok) { alert(await r.text()); return; }
+  if (!r.ok) { await tell(await r.text()); return; }
   const kws = (await r.json()).keywords;
   renderKeywords(kws);
   document.getElementById("kwstatus").textContent = `Saved ${kws.length} keyword${kws.length === 1 ? "" : "s"}; ` +
@@ -193,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
   nav("/training");
   document.getElementById("backup").onclick = () => download(
     "/api/backup" + (document.getElementById("slim").checked ? "?embeddings=false" : ""), "Preparing the backup…")
-    .catch((e) => alert(e.message));
+    .catch((e) => tell(e.message));
   document.getElementById("exportbib").onclick = () => download("/api/export/reading.bib", "Exporting…");
   document.getElementById("exportcsv").onclick = () => download("/api/export/ratings.csv", "Exporting…");
   document.getElementById("bibfile").onchange = async (e) => {
@@ -214,7 +215,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("restorefile").onchange = async (e) => {
     const f = e.target.files[0], s = document.getElementById("restorestatus");
     if (!f) return;
-    if (!confirm(`Replace ALL your current Psort data with ${f.name}? A copy of the current data is kept.`)) {
+    if (!await ask(`Replace ALL your current Psort data with ${f.name}? A copy of the current data is kept.`,
+                   {ok: "Replace my data", danger: true})) {
       e.target.value = ""; return;
     }
     s.textContent = "";

@@ -157,6 +157,10 @@ tests/
 |---|---|---|
 | R7 ◐ | Release 0.1.0 | draft `v0.1.0` has the `.deb` and `.msi` (CI self-tests pass); `.dmg` from `mac.yml` once a macOS runner is free; install by hand on Windows (SmartScreen, links, Save dialog) and Mac (Gatekeeper); publish; 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
+| U1 | Appearance | a light / dark / system switch on the Settings page (now the pages follow the system's setting); dark chart colours stay validated (dataviz checks) |
+| P1 | Speed | language models in int8 (dynamic quantisation in `scripts/export_onnx.py`, release `models-2`): ~2–3× faster on the CPU, half the download; check with `psort evaluate` that the ranking holds |
+| S1 | Stats: where the papers landed | every listing the same width; only the viewed part of each list (papers never shown leave no mark) |
+| S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
 
 Development caveat: the browser launcher (`install-desktop.sh --browser`) restarts the server when the code
 changed, so opening it while editing runs half-finished code on the real data. Use `./run.sh --test` meanwhile.

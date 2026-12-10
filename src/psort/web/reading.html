@@ -85,12 +85,13 @@ document.addEventListener("DOMContentLoaded", () => {
     load();
   };
   document.getElementById("unstar").onclick = async () => {
-    if (!confirm(`Remove the star from ${chosen.size} paper(s)? They will no longer count as “to read” for the ranking.`)) return;
+    if (!await ask(`Remove the star from ${chosen.size} paper(s)? They will no longer count as “to read” for the ranking.`,
+                   {ok: "Remove the star"})) return;
     await post("/api/reading/unstar", {paper_ids: [...chosen]});
     load();
   };
   document.getElementById("export").onclick = () =>
-    download(`/api/export/reading.bib?archived=${showRead}`, "Exporting…").catch((e) => alert(e.message));
+    download(`/api/export/reading.bib?archived=${showRead}`, "Exporting…").catch((e) => tell(e.message));
   document.getElementById("toggle").onclick = () => {
     showRead = !showRead;
     history.replaceState(null, "", showRead ? "?read" : location.pathname);

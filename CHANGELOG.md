@@ -3,6 +3,13 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
+## [Unreleased] — 0.1.3.dev0
+
+### Changed
+- Questions and messages (restore a backup, delete a list, remove an import or stars) appear in Psort's own box,
+  not the browser's, which showed "JavaScript – https://127.0.0.1:…" as its title. In questions that delete or
+  replace data, the focus starts on Cancel.
+
 ## [0.1.2] — 2026-12-10
 
 ### Added

@@ -158,6 +158,31 @@ function keywordList(current, onchange = () => {}) {
   return {node, set, value: () => boxes().map((b) => b.value.trim()).filter(Boolean)};
 }
 
+/**
+ * Psort's own question box (the browser's confirm() is titled with the page's address). Resolves true for
+ * `ok`, false for `cancel` or Escape; with cancel: null it only informs (see tell).
+ */
+function ask(message, {ok = "OK", cancel = "Cancel", danger = false} = {}) {
+  return new Promise((resolve) => {
+    const okButton = el("button", {type: "button", className: danger ? "primary danger" : "primary", textContent: ok});
+    const buttons = el("div", {className: "buttons"});
+    const cancelButton = cancel === null ? null
+      : el("button", {type: "button", textContent: cancel, onclick: () => done(false)});
+    if (cancelButton) buttons.append(cancelButton);
+    buttons.append(okButton);
+    const box = el("dialog", {className: "ask"}, el("p", {textContent: message}), buttons);
+    const done = (answer) => { box.close(); box.remove(); resolve(answer); };
+    okButton.onclick = () => done(true);
+    box.addEventListener("cancel", (e) => { e.preventDefault(); done(false); });   // Escape
+    document.body.append(box);
+    box.showModal();
+    (danger && cancelButton ? cancelButton : okButton).focus();   // Enter never confirms a destructive action
+  });
+}
+
+/** A message to acknowledge, in Psort's own box (instead of alert()). */
+const tell = (message) => ask(message, {cancel: null});
+
 function paperUrl(p) {
   return p.is_arxiv ? `https://arxiv.org/abs/${p.id}` : (p.doi ? `https://doi.org/${p.doi}` : "#");
 }

@@ -55,13 +55,15 @@ def _sha256(path):
 
 def ensure_files(name, progress=None):
     """The model's folder, after downloading the files that are missing (checked by size and SHA-256).
-    progress(done_mb, total_mb) while downloading."""
+    progress(done_mb, total_mb) while downloading, from 0."""
     folder = paths.models_dir() / name
     folder.mkdir(parents=True, exist_ok=True)
     files = MODEL_FILES.get(name, {})
     missing = {f: v for f, v in files.items()
                if not (folder / f).exists() or (folder / f).stat().st_size != v[0]}
     total, done = sum(v[0] for v in missing.values()), 0
+    if missing and progress:
+        progress(0, total // 1_000_000)
     for fname, (size, sha) in missing.items():
         part = folder / (fname + ".part")
         try:
@@ -132,8 +134,8 @@ def embed_missing(con, names=MODELS, chunk=512, progress=None, ids=None):
     """Embed the papers that have no cached vector for the given models. Returns {model: (n, seconds)}.
     All papers, or with `ids` only those, the library and the papers of lists (papers fetched but never
     shown, e.g. the margin around a date range, wait until they are needed).
-    progress(stage, done, total): "Computing embeddings (<model>)" in papers, or "Downloading the <model>
-    model (MB)"."""
+    progress(stage, done, total, unit=""): "Computing embeddings (<model>)" in papers, or "Downloading the
+    <model> model" in MB (unit="MB")."""
     report = {}
     if ids is not None:
         con.execute("CREATE TEMP TABLE IF NOT EXISTS embed_wanted (id TEXT PRIMARY KEY)")
@@ -153,8 +155,8 @@ def embed_missing(con, names=MODELS, chunk=512, progress=None, ids=None):
         stage = f"Computing embeddings ({name})"
         if progress:
             progress(stage, 0, len(rows))          # (loading the model can take a few seconds)
-        model = get_model(name, progress and (lambda mb, total: progress(f"Downloading the {name} model (MB)",
-                                                                          mb, total)))
+        model = get_model(name, progress and (lambda mb, total: progress(f"Downloading the {name} model",
+                                                                          mb, total, unit="MB")))
         t0 = time.time()
         for i in range(0, len(rows), chunk):
             part = rows[i:i + chunk]

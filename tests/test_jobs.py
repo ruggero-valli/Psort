@@ -65,3 +65,26 @@ def test_progress_is_reported_while_running():
             break
         time.sleep(0.02)
     assert job.result == {"ok": True}
+
+
+def test_running_jobs_are_listed_and_a_second_list_follows_the_first(client, monkeypatch):
+    from psort import server
+    release, calls = threading.Event(), []
+
+    def slow(req, progress):
+        calls.append(req)
+        progress("Downloading the specter2 model", 12, 221, unit="MB")
+        release.wait(10)
+        return {"list": None}
+    monkeypatch.setattr(server, "make_list", slow)
+    first = client.post("/api/jobs/list", json={"last": 1}).json()["job"]
+    second = client.post("/api/jobs/list", json={"last": 3}).json()["job"]
+    assert second == first and len(calls) <= 1
+    t0 = time.time()
+    while not calls and time.time() - t0 < 5:
+        time.sleep(0.02)
+    (j,) = client.get("/api/jobs").json()["jobs"]           # what a page opened meanwhile sees
+    assert (j["id"], j["kind"], j["done"], j["total"], j["unit"]) == (first, "list", 12, 221, "MB")
+    release.set()
+    assert follow(client, type("R", (), {"status_code": 200, "json": lambda self: {"job": first}})())["state"] == "done"
+    assert client.get("/api/jobs").json()["jobs"] == []

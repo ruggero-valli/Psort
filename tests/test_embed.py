@@ -116,9 +116,9 @@ def test_embed_missing_with_the_stand_in(release, con, monkeypatch):
                               "origin": "arxiv"})
     monkeypatch.setattr(embed, "get_model", lambda name, progress=None: embed.OnnxEncoder(name, embed.ensure_files(name, progress)))
     stages = []
-    rep = embed.embed_missing(con, progress=lambda s, d, t: stages.append(s))
+    rep = embed.embed_missing(con, progress=lambda s, d, t, unit="": stages.append((s, unit)))
     assert {m: n for m, (n, _) in rep.items()} == {"specter2": 3, "bge": 3}
-    assert "Downloading the specter2 model (MB)" in stages and "Computing embeddings (bge)" in stages
+    assert ("Downloading the specter2 model", "MB") in stages and ("Computing embeddings (bge)", "") in stages
     ids, mat = embed.load(con, "bge")
     assert len(ids) == 3 and mat.shape == (3, 768)
     assert embed.embed_missing(con)["bge"][0] == 0                            # nothing left to do

@@ -468,6 +468,7 @@ function preloadMathFonts() {
 document.addEventListener("DOMContentLoaded", () => {
   preloadMathFonts();
   document.querySelector("#topbar .brand").onclick = showStart;
+  $("home-link").onclick = (e) => { e.preventDefault(); showStart(); };
   $("go-last").onclick = () => newList({last: parseInt($("lastn").value, 10)});
   $("go-custom").onclick = () => newList({date_from: $("dfrom").value, date_to: $("dto").value});
   $("search-cancel").onclick = cancelSearch;

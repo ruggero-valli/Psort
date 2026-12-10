@@ -3,6 +3,18 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
+## [Unreleased] — 0.1.2.dev0
+
+### Added
+- A **Home** link in the top bar of every page.
+
+### Changed
+- A list being prepared, an import or a retraining shows its progress on every page, also after moving to
+  another one; when it ends elsewhere, a message says so (with a link to the new list). Asking for a new list
+  while one is being prepared follows that one.
+- The model download shows its size: "Downloading the specter2 model · 12 / 221 MB".
+- The progress message sits below the top bar, so the links stay visible.
+
 ## [0.1.1] — 2026-12-10
 
 ### Added

@@ -3,6 +3,7 @@ progress; the pages poll GET /api/jobs/<id> and show it.
 
     job = jobs.start("list", work, args...)    # work(job, *args) -> result (JSON-able)
     job.progress("Computing embeddings", 40, 150)
+    job.progress("Downloading the model", 12, 221, unit="MB")
 """
 import itertools
 import threading
@@ -21,16 +22,16 @@ class Job:
         self.id = next(_ids)
         self.kind = kind
         self.state = "running"           # running | done | error
-        self.stage, self.done, self.total = "Starting", 0, 0
+        self.stage, self.done, self.total, self.unit = "Starting", 0, 0, ""
         self.result = self.error = None
         self.started = time.time()
 
-    def progress(self, stage, done=0, total=0):
-        self.stage, self.done, self.total = stage, done, total
+    def progress(self, stage, done=0, total=0, unit=""):
+        self.stage, self.done, self.total, self.unit = stage, done, total, unit
 
     def as_dict(self):
         return {"id": self.id, "kind": self.kind, "state": self.state, "stage": self.stage,
-                "done": self.done, "total": self.total, "result": self.result, "error": self.error,
+                "done": self.done, "total": self.total, "unit": self.unit, "result": self.result, "error": self.error,
                 "seconds": round(time.time() - self.started, 1)}
 
 
@@ -60,6 +61,12 @@ def start(kind, work, *args):
 
 def get(job_id):
     return _jobs.get(job_id)
+
+
+def running(kind=None):
+    """The jobs still running (of this kind), oldest first."""
+    with _lock:
+        return [j for _, j in sorted(_jobs.items()) if j.state == "running" and kind in (None, j.kind)]
 
 
 def no_progress(*args, **kw):

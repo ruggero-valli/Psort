@@ -167,7 +167,9 @@ def new_list(req: NewList):
 
 @app.post("/api/jobs/list")
 def new_list_job(req: NewList):
-    return {"job": jobs.start("list", lambda job: make_list(req, job.progress)).id}
+    """Start preparing a list; while one is being prepared, that one is followed instead."""
+    busy = jobs.running("list")
+    return {"job": busy[0].id if busy else jobs.start("list", lambda job: make_list(req, job.progress)).id}
 
 
 def make_list(req, progress=jobs.no_progress):
@@ -641,6 +643,12 @@ async def import_bibliography(request: Request, name: str = "bibliography.bib", 
 async def import_job(request: Request, name: str = "bibliography.bib", complete: bool = True):
     text = (await request.body()).decode("utf-8-sig", errors="replace")
     return {"job": jobs.start("import", lambda job: import_text(text, name, complete, job.progress)).id}
+
+
+@app.get("/api/jobs")
+def running_jobs():
+    """The jobs still running: a page opened meanwhile shows their progress."""
+    return {"jobs": [j.as_dict() for j in jobs.running()]}
 
 
 @app.get("/api/jobs/{job_id}")

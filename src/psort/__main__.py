@@ -92,8 +92,8 @@ def cmd_restore(con, cfg, a):
 def cmd_embed(con, cfg, a):
     from . import embed
 
-    def prog(stage, done, total):
-        print(f"\r  {stage}: {done}/{total}", end="", file=sys.stderr, flush=True)
+    def prog(stage, done, total, unit=""):
+        print(f"\r  {stage}: {done}/{total} {unit}", end="", file=sys.stderr, flush=True)
         if done >= total:
             print(file=sys.stderr)
 

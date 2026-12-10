@@ -13,7 +13,7 @@ function nav(here) {
   b.innerHTML = LOGO + "Psort";
   b.querySelector("svg").classList.add("logo");
   const links = el("nav", {className: "toplinks"});
-  for (const [href, label] of [["/reading", "Reading list"], ["/history", "History"], ["/stats", "Stats"],
+  for (const [href, label] of [["/", "Home"], ["/reading", "Reading list"], ["/history", "History"], ["/stats", "Stats"],
                                ["/training", "Training data"], ["/settings", "Settings"]])
     links.append(el("a", {href, textContent: label, className: href === here ? "here" : ""}));
   links.append(helpLink(here));

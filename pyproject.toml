@@ -57,6 +57,7 @@ pythonpath = ["src"]
 # Built by .github/workflows/release.yml on each tag vX.Y.Z (see PLAN.md §3). By hand:
 #   pip install briefcase && pip wheel --no-deps proxy-tools -w wheels && export PIP_FIND_LINKS=$PWD/wheels
 #   briefcase create && briefcase build && briefcase package --adhoc-sign
+# Flatpak (any Linux): the same with `linux flatpak` after each command (needs flatpak and flatpak-builder).
 # `version` must match psort.__version__ (checked by tests/test_packaging.py).
 
 [tool.briefcase]
@@ -92,10 +93,8 @@ requires = [
 universal_build = false
 min_os_version = "14.0"                 # onnxruntime's wheels need macOS 14 (Sonoma)
 
-[tool.briefcase.app.psort.linux]
-requires = ["pygobject<3.51"]           # 3.51+ needs girepository-2.0
-
 [tool.briefcase.app.psort.linux.system.debian]
+requires = ["pygobject<3.51"]           # 3.51+ needs girepository-2.0, which Ubuntu 22.04 and 24.04 lack
 system_requires = ["libgirepository1.0-dev", "libcairo2-dev", "pkg-config"]
 system_runtime_requires = [
     "libgirepository-1.0-1",
@@ -103,6 +102,17 @@ system_runtime_requires = [
     "gir1.2-gtk-3.0",
     "gir1.2-webkit2-4.1",
 ]
+
+# One package for every distribution: its own Python, GTK and WebKitGTK from the GNOME runtime (Flathub).
+# Data in ~/.var/app/io.github.ruggero-valli.psort/data/psort.
+[tool.briefcase.app.psort.linux.flatpak]
+requires = ["pygobject"]
+flatpak_runtime = "org.gnome.Platform"
+flatpak_runtime_version = "51"
+flatpak_sdk = "org.gnome.Sdk"
+# The build sees the host, not the environment: proxy-tools comes from ./wheels (see the top of this section).
+requirement_installer_args = ["--find-links", "wheels"]
+finish_arg."filesystem=home" = true     # pick a .bib anywhere, save backups anywhere
 
 [tool.briefcase.app.psort.windows]
 requires = ["tzdata"]                   # Windows has no time zone database

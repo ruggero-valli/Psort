@@ -1,4 +1,5 @@
-# Installers of Psort for Linux (.deb for Ubuntu 24.04 and for 22.04), macOS (.dmg, Apple Silicon) and Windows (.msi), built with Briefcase.
+# Installers of Psort, built with Briefcase: Linux (.deb for Ubuntu 26.04, 24.04 and 22.04; Flatpak for any
+# distribution), macOS (.dmg, Apple Silicon) and Windows (.msi).
 # Each is installed and started with --selftest (window, pages, libraries) before it is kept.
 #   - run by hand (Actions → Release → Run workflow): installers as workflow artifacts only
 #   - on a tag vX.Y.Z: also a DRAFT GitHub release with the installers and the CHANGELOG section;
@@ -17,14 +18,21 @@ jobs:
       matrix:
         include:
           # A .deb uses the system Python of its Ubuntu release: one package per release.
+          - os: ubuntu-26.04
+            name: ubuntu-26.04
+            target: linux system
+            deb: true
           - os: ubuntu-24.04
             name: ubuntu-24.04
             target: linux system
-            sign: ""
+            deb: true
           - os: ubuntu-22.04
             name: ubuntu-22.04
             target: linux system
-            sign: ""
+            deb: true
+          - os: ubuntu-24.04
+            name: flatpak
+            target: linux flatpak
           - os: macos-15
             name: macOS
             target: macOS
@@ -47,14 +55,14 @@ jobs:
           have=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/psort/__init__.py)
           test "$want" = "$have" || { echo "tag $GITHUB_REF_NAME but psort.__version__ = $have"; exit 1; }
 
-      # Linux system packages are built with the system python3; Mac and Windows bundle their own Python.
+      # A .deb is built with the system python3; the others bundle their own Python.
       - uses: actions/setup-python@v6
-        if: runner.os != 'Linux'
+        if: ${{ !matrix.deb }}
         with:
           python-version: "3.12"
 
-      - name: System packages (Linux)
-        if: runner.os == 'Linux'
+      - name: System packages (.deb)
+        if: matrix.deb
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-dev python3-venv python3-pip \
@@ -62,12 +70,19 @@ jobs:
           /usr/bin/python3 -m venv "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
+      - name: Flatpak tools
+        if: matrix.name == 'flatpak'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
       - name: Install Briefcase
         run: |
           python -m pip install briefcase
           # proxy-tools (needed by pywebview) only exists as source; Briefcase installs wheels only.
-          python -m pip wheel --no-deps proxy-tools -w "$RUNNER_TEMP/wheels"
-          echo "PIP_FIND_LINKS=$RUNNER_TEMP/wheels" >> "$GITHUB_ENV"
+          python -m pip wheel --no-deps proxy-tools -w wheels
+          echo "PIP_FIND_LINKS=$PWD/wheels" >> "$GITHUB_ENV"
 
       - name: Build
         run: |
@@ -76,11 +91,21 @@ jobs:
           briefcase package ${{ matrix.target }} ${{ matrix.sign }} --no-input
           ls -l dist
 
-      - name: Install and self-test (Linux)
-        if: runner.os == 'Linux'
+      - name: Install and self-test (.deb)
+        if: matrix.deb
         run: |
           sudo apt-get install -y ./dist/*.deb
           xvfb-run -a psort --selftest
+
+      - name: Install and self-test (Flatpak)
+        if: matrix.name == 'flatpak'
+        run: |
+          flatpak install --user -y --noninteractive dist/*.flatpak
+          app=$(flatpak list --app --columns=application | grep -i psort)
+          # the sandbox has its own /tmp: the self-test writes its logs to a host folder instead
+          mkdir -p "$RUNNER_TEMP/selftest"
+          dbus-run-session -- xvfb-run -a flatpak run --filesystem="$RUNNER_TEMP/selftest" \
+            --env=TMPDIR="$RUNNER_TEMP/selftest" "$app" --selftest
 
       - name: Install and self-test (macOS)
         if: runner.os == 'macOS'
@@ -107,7 +132,9 @@ jobs:
         run: |
           import glob, os, pathlib, tempfile
           tmp = pathlib.Path(tempfile.gettempdir())
-          logs = [tmp / "psort-selftest.txt", tmp / "psort-selftest.log", *map(pathlib.Path, glob.glob(str(tmp / "psort-selftest-*" / "*.log")))]
+          logs = []
+          for tmp in (tmp, pathlib.Path(os.environ["RUNNER_TEMP"]) / "selftest"):
+              logs += [tmp / "psort-selftest.txt", tmp / "psort-selftest.log", *map(pathlib.Path, glob.glob(str(tmp / "psort-selftest-*" / "*.log")))]
           home = pathlib.Path.home()
           logs += [home / "AppData/Local/Psort/psort.log"]
           for f in logs:

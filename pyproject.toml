@@ -104,8 +104,9 @@ system_runtime_requires = [
 ]
 
 # One package for every distribution: its own Python, GTK and WebKitGTK from the GNOME runtime (Flathub).
-# Data in ~/.var/app/io.github.ruggero-valli.psort/data/psort.
+# Data in ~/.var/app/io.github.ruggero_valli.psort/data/psort.
 [tool.briefcase.app.psort.linux.flatpak]
+bundle = "io.github.ruggero_valli"         # a Flatpak ID has no "-" except in its last part
 requires = ["pygobject"]
 flatpak_runtime = "org.gnome.Platform"
 flatpak_runtime_version = "51"

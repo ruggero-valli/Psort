@@ -37,6 +37,7 @@ jobs:
           briefcase create macOS --no-input
           briefcase build macOS --no-input
           briefcase package macOS --adhoc-sign --no-input
+          for f in dist/*.dmg; do mv -v "$f" "${f%.dmg}-macOS.dmg"; done      # as in release.yml
           ls -l dist
       - name: Install and self-test
         run: |

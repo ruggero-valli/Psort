@@ -8,6 +8,8 @@ the data format may still change (the database is migrated automatically, after 
 ### Changed
 - **New logo**: a Z of stars, brighter the higher they stand, up to the gold star at the top. It is the app
   icon and the logo in the window and the user guide; the README shows it as the Z of the name "Zenith".
+- The installers name their system: `Zenith-<version>-macOS.dmg`, `Zenith-<version>-Windows.msi`,
+  `Zenith-<version>-Linux-x86_64.flatpak` (0.2.0's files were renamed the same way).
 
 ## [0.2.0] — 2026-12-10
 

@@ -91,14 +91,19 @@ jobs:
           briefcase package ${{ matrix.target }} ${{ matrix.sign }} --no-input
           ls -l dist
 
-      - name: Name the .deb by the Ubuntu version
-        if: matrix.deb
+      - name: Name the installers by operating system
+        shell: bash
         run: |
-          # Briefcase names it by codename (…ubuntu-jammy_amd64.deb); the version number (…ubuntu-22.04_amd64.deb)
-          # is also what Linux Mint, Pop!_OS and other derivatives are based on
+          # .deb: Briefcase names it by codename (…ubuntu-jammy_amd64.deb); the version number
+          # (…ubuntu-22.04_amd64.deb) is also what Linux Mint, Pop!_OS and other derivatives are based on.
+          # The others: Zenith-0.2.0-macOS.dmg, Zenith-0.2.0-Windows.msi, Zenith-0.2.0-Linux-x86_64.flatpak
+          shopt -s nullglob                  # each build has one kind of installer: the other loops do nothing
           for f in dist/*.deb; do
             mv -v "$f" "$(echo "$f" | sed -E 's/ubuntu-[a-z]+_/${{ matrix.name }}_/')"
           done
+          for f in dist/*.dmg; do mv -v "$f" "${f%.dmg}-macOS.dmg"; done
+          for f in dist/*.msi; do mv -v "$f" "${f%.msi}-Windows.msi"; done
+          for f in dist/*-x86_64.flatpak; do mv -v "$f" "${f%-x86_64.flatpak}-Linux-x86_64.flatpak"; done
 
       - name: Install and self-test (.deb)
         if: matrix.deb

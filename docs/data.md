@@ -15,10 +15,6 @@ It holds the database (`psort.sqlite`: papers, lists, ratings, library, keywords
 and copies of the database that Psort saves before converting it to a new format. The language models are in
 its `models` folder. [Settings](pages.md#settings) shows both locations.
 
-!!! warning "Do not sync the data folder"
-    Keeping the data folder in Dropbox, OneDrive, iCloud or Syncthing can corrupt the database, because these
-    services copy the files while Psort writes them. Use backups instead.
-
 ## Backups and moving to another computer
 
 On the [Training data](pages.md#training-data) page:

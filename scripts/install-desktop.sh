@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Install the Psort launcher in the applications menu (and on the Desktop with --desktop).
-#   install-desktop.sh [--browser] [--desktop]
-# Default: "Psort App" (its own window, per-user data folder). --browser: "Psort", the server in the
-# background + the browser, on the project's data/ folder.
+# Install "Psort App" (this checkout, in the psort conda env, on the per-user data folder) in the
+# applications menu, and on the Desktop with --desktop.
+#   install-desktop.sh [--desktop]
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPS="$HOME/.local/share/applications"
 NAME=psort-app
 DESK_COPY=
 for arg in "$@"; do
     case "$arg" in
-        --browser) NAME=psort ;;
         --desktop) DESK_COPY=1 ;;
     esac
 done

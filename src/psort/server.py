@@ -1,6 +1,6 @@
 """FastAPI backend: JSON API + static UI (web/).
 
-The data folder comes from paths.data_dir() (PSORT_DATA_DIR, set by `psort serve`); the user's settings are
+The data folder comes from paths.data_dir() (PSORT_DATA_DIR, set by `psort app`); the user's settings are
 read from the database when the server starts and after each change.
 """
 import json

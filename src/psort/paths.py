@@ -32,7 +32,7 @@ def db_path(folder=None):
 
 
 def test_dir(folder=None):
-    """The sandbox of `serve --test`: a copy of the database inside the data folder."""
+    """The sandbox of `app --test`: a copy of the database inside the data folder."""
     return Path(folder or data_dir()) / "test"
 
 

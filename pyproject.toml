@@ -1,4 +1,4 @@
-# Package metadata. Development uses the conda env (environment.yml) and ./run.sh; the installers for
+# Package metadata. Development uses the conda env (environment.yml) and scripts/psort-app.sh; the installers for
 # Mac / Windows / Linux are built with Briefcase (end of this file).
 [build-system]
 requires = ["setuptools>=68"]
@@ -64,7 +64,7 @@ pythonpath = ["src"]
 [tool.briefcase]
 project_name = "Psort"
 bundle = "io.github.ruggero-valli"
-version = "0.1.3"
+version = "0.1.4"
 url = "https://github.com/ruggero-valli/Psort"
 license = "MIT"
 license-files = ["LICENSE"]

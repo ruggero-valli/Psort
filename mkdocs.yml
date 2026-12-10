@@ -48,3 +48,5 @@ nav:
   - How Psort learns: learning.md
   - Your data and privacy: data.md
   - Questions and problems: faq.md
+  - Command line: command-line.md
+  - For developers: developers.md

@@ -12,8 +12,7 @@ The start screen asks **Which papers?**
 Press **Go**. Psort fetches from arXiv what it does not have yet, ranks the papers, and shows the first one.
 Papers you have already rated are left out; tick **include papers I have already rated** to see them again.
 
-**Resume last list** brings back the list you were reading, at the paper where you stopped. You do not have to
-finish a list: papers you did not reach count as unrated, not as uninteresting.
+**Resume last list** brings back the list you were reading, at the paper where you stopped.
 
 ## Rate the papers
 

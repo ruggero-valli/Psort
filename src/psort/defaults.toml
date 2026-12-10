@@ -31,5 +31,3 @@ half_life_short_days = 60    # ... in the short-memory model (current niches)
 short_weight = 0.5           # share of the short-memory model in the final score
 C = 0.1                      # regularisation (smaller = smoother); see `psort evaluate`
 
-[server]
-port = 8765

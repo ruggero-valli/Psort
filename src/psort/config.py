@@ -3,7 +3,7 @@ stored in the database (table `settings`, so they travel with backups).
 
 load() returns one dict: {section: {key: value}} plus
     cfg["data"] = {"dir": data folder, "db": database file}
-    cfg["test_mode"]: True in the sandbox of `serve --test`
+    cfg["test_mode"]: True in the sandbox of `app --test`
 """
 import json
 import os

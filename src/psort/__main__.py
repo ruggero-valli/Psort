@@ -1,6 +1,7 @@
 """Command line: psort [--data-dir DIR] [<command> ...]
 
   (no command), app           open Psort in its own window
+  app --test [--reset-test]   the same, on a copy of the data (nothing reaches the real database)
   app --selftest, --selftest  check the installation (window, pages, libraries) on an empty data folder
 
   fetch --latest              latest announcement (new + cross-listed)
@@ -8,8 +9,7 @@
   fetch --from D --to D       papers submitted in a date range (YYYY-MM-DD, inclusive)
   import [FILE] [--name N]    add a .bib / .ris file to your library (no FILE: zotero_library.jsonl
                               in the data folder)
-  embed                       compute missing embeddings (specter2, bge; GPU if available)
-  serve [--port P] [--test]   start the web UI (opens the browser); --test = sandbox copy of the data
+  embed                       compute the missing embeddings (the models in use)
   train                       train the ranking model on your votes (also automatic in the UI)
   evaluate [--drop ...]       cross-validated comparison: learned model vs library similarity
   stats                       database summary
@@ -102,42 +102,29 @@ def cmd_embed(con, cfg, a):
         print(f"{name}: embedded {n} papers in {secs:.1f} s{rate}")
 
 
-def cmd_serve(con, cfg, a):
-    import threading
-    import webbrowser
-
+def _sandbox(cfg, reset):
+    """The test copy of the database (in the data folder's `test` folder): made from the real one if missing
+    or with `reset`. Returns its folder."""
     import sqlite3
 
-    import uvicorn
-
     from . import learn
-    if a.test:
-        test_dir = paths.test_dir(cfg["data"]["dir"])
-        test_db = paths.db_path(test_dir)
-        if a.reset_test or not test_db.exists():
-            test_dir.mkdir(parents=True, exist_ok=True)
-            for f in test_dir.glob(paths.DB_NAME + "*"):
-                f.unlink()
-            learn.model_path(test_db).unlink(missing_ok=True)
-            if Path(cfg["data"]["db"]).exists():
-                src = sqlite3.connect(cfg["data"]["db"])
-                dst = sqlite3.connect(test_db)
-                src.backup(dst)          # consistent copy, even with WAL
-                dst.close()
-                src.close()
-            print(f"TEST MODE: fresh copy of the database -> {test_db}")
-        else:
-            print(f"TEST MODE: using existing test copy {test_db} (--reset-test for a fresh one)")
-        os.environ["PSORT_TEST"] = "1"
-        os.environ[paths.ENV] = str(test_dir)
+    test_dir = paths.test_dir(cfg["data"]["dir"])
+    test_db = paths.db_path(test_dir)
+    if reset or not test_db.exists():
+        test_dir.mkdir(parents=True, exist_ok=True)
+        for f in test_dir.glob(paths.DB_NAME + "*"):
+            f.unlink()
+        learn.model_path(test_db).unlink(missing_ok=True)
+        if Path(cfg["data"]["db"]).exists():
+            src = sqlite3.connect(cfg["data"]["db"])
+            dst = sqlite3.connect(test_db)
+            src.backup(dst)          # consistent copy, even with WAL
+            dst.close()
+            src.close()
+        print(f"TEST MODE: fresh copy of the database -> {test_db}")
     else:
-        os.environ[paths.ENV] = cfg["data"]["dir"]       # the server (imported below) reads it
-    port = a.port or cfg["server"]["port"]
-    url = f"http://127.0.0.1:{port}/"
-    if not a.no_browser:
-        threading.Timer(1.5, webbrowser.open, (url,)).start()
-    print(f"Psort running at {url}  (Ctrl+C to stop)")
-    uvicorn.run("psort.server:app", host="127.0.0.1", port=port, log_level="warning")
+        print(f"TEST MODE: using the existing copy {test_db} (--reset-test for a fresh one)")
+    return test_dir
 
 
 def cmd_app(con, cfg, a):
@@ -145,6 +132,9 @@ def cmd_app(con, cfg, a):
     if a.selftest:                                      # an empty data folder of its own
         import tempfile
         cfg["data"]["dir"] = tempfile.mkdtemp(prefix="psort-selftest-")
+    elif a.test:
+        cfg["data"]["dir"] = str(_sandbox(cfg, a.reset_test))
+        os.environ["PSORT_TEST"] = "1"
     os.environ[paths.ENV] = cfg["data"]["dir"]          # the server (imported by app) reads it
     ok = app.run(debug=a.debug, selftest_mode=a.selftest)
     sys.stdout.flush()
@@ -210,49 +200,46 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd")
     w = sub.add_parser("app", help="open Psort in its own window (the default)")
     w.add_argument("--debug", action="store_true", help="allow the web inspector (right-click → Inspect)")
+    w.add_argument("--test", action="store_true",
+                   help="work on a copy of the data; nothing is recorded in the real database")
+    w.add_argument("--reset-test", action="store_true", help="with --test: start from a fresh copy")
     w.add_argument("--selftest", action="store_true",
                    help=f"check the installation on an empty data folder; results in {_selftest_file()}")
-    f = sub.add_parser("fetch")
-    f.add_argument("--latest", action="store_true")
-    f.add_argument("--last", type=int)
-    f.add_argument("--from", dest="date_from")
-    f.add_argument("--to", dest="date_to")
-    i = sub.add_parser("import")
+    f = sub.add_parser("fetch", help="download papers from arXiv (the categories in Settings)")
+    f.add_argument("--latest", action="store_true", help="the latest announcement (new + cross-listed)")
+    f.add_argument("--last", type=int, metavar="N", help="papers submitted in the last N days")
+    f.add_argument("--from", dest="date_from", metavar="YYYY-MM-DD", help="first submission day (with --to)")
+    f.add_argument("--to", dest="date_to", metavar="YYYY-MM-DD", help="last submission day, inclusive")
+    i = sub.add_parser("import", help="add a .bib / .ris file to your library")
     i.add_argument("file", nargs="?", help=".bib or .ris file")
     i.add_argument("--name", help="name of the import (default: the file name)")
     i.add_argument("--no-complete", action="store_true", help="don't fetch metadata from arXiv")
-    sub.add_parser("embed")
-    sv = sub.add_parser("serve")
-    sv.add_argument("--port", type=int)
-    sv.add_argument("--no-browser", action="store_true")
-    sv.add_argument("--test", action="store_true",
-                    help="use a copy of the database; nothing is recorded in the real one")
-    sv.add_argument("--reset-test", action="store_true", help="with --test: start from a fresh copy")
-    sub.add_parser("train")
-    ev = sub.add_parser("evaluate")
+    sub.add_parser("embed", help="compute the missing embeddings (also automatic in the app)")
+    sub.add_parser("train", help="retrain the ranking model on your ratings (also automatic in the app)")
+    ev = sub.add_parser("evaluate", help="cross-validated: the learned model against library similarity alone")
     ev.add_argument("--drop", nargs="*", choices=["knn", "authors", "specter2", "bge"],
                     help="feature groups to leave out (ablation)")
     ev.add_argument("--models", nargs="+", choices=["specter2", "bge"],
                     help="embedding models to use (default: as in the settings)")
-    sub.add_parser("stats")
-    x = sub.add_parser("export")
+    sub.add_parser("stats", help="a summary of the database")
+    x = sub.add_parser("export", help="back up all your data into one .psort file")
     x.add_argument("file", nargs="?", help="default: psort-backup-<date>.psort")
     x.add_argument("--no-embeddings", action="store_true", help="smaller file; embeddings are recomputed later")
-    r = sub.add_parser("restore")
+    r = sub.add_parser("restore", help="replace all your data with a .psort backup or a psort.sqlite")
     r.add_argument("file")
     r.add_argument("--yes", action="store_true", help="don't ask for confirmation")
     ap.add_argument("--selftest", action="store_true", help="same as `app --selftest` (for the installers)")
     a = ap.parse_args(argv)
     if a.cmd is None:
-        a.cmd, a.debug = "app", False
+        a.cmd, a.debug, a.test, a.reset_test = "app", False, False, False
 
     if a.data_dir:
         os.environ[paths.ENV] = str(Path(a.data_dir).expanduser().resolve())
-    # `serve` opens its own connections (to the sandbox copy with --test): never open the real DB here,
-    # or a schema migration would run on it even in test mode.
-    con = None if a.cmd in ("serve", "app") else db.connect(paths.db_path())
+    # the app opens its own connections (to the sandbox copy with --test): never open the real database
+    # here, or a schema migration would run on it even in test mode.
+    con = None if a.cmd == "app" else db.connect(paths.db_path())
     cfg = config.load(con)
-    {"app": cmd_app, "fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed, "serve": cmd_serve,
+    {"app": cmd_app, "fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed,
      "train": cmd_train, "evaluate": cmd_evaluate, "stats": cmd_stats, "export": cmd_export,
      "restore": cmd_restore}[a.cmd](con, cfg, a)
 

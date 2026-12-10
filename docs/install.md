@@ -15,54 +15,50 @@ Download the installer for your computer from the
 Psort needs about 700 MB of disk: 250 MB for the app, 440 MB for its language models (downloaded the first
 time you open a list), and a few tens of MB for your data.
 
-The installers are not signed with an Apple or Microsoft certificate, which costs money every year. So
+The installers are not signed with an Apple or Microsoft certificate. So
 your computer warns you the first time. These are the steps to get past the warning.
 
-=== "Mac"
+=== Mac
 
-    1. Open the `.dmg` and drag **Psort** into **Applications**.
-    2. Open Psort from Applications. macOS says it cannot check Psort for malicious software; click **Done**
-       (or **OK**).
-    3. Open **System Settings → Privacy & Security**, scroll down to "Psort was blocked…" and click
-       **Open Anyway**, then confirm with your password.
+1. Open the `.dmg` and drag **Psort** into **Applications**.
+2. Open Psort from Applications. macOS says it cannot check Psort for malicious software; click **Done** (or **OK**).
+3. Open **System Settings → Privacy & Security**, scroll down to "Psort was blocked…" and click **Open Anyway**, then confirm with your password.
 
-    From then on Psort opens normally. Intel Macs are not supported yet.
+From then on Psort opens normally. Intel Macs are not supported yet.
 
-=== "Windows"
+=== Windows
 
-    1. Double-click the `.msi`. If Windows shows "Windows protected your PC", click **More info**, then
-       **Run anyway**.
-    2. Follow the installer. Psort is installed for your user only; no administrator rights are needed.
-    3. Start Psort from the Start menu.
+1. Double-click the `.msi`. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+2. Follow the installer. Psort is installed for your user only; no administrator rights are needed.
+3. Start Psort from the Start menu.
 
-=== "Linux"
+=== Linux
 
-    **Ubuntu and its derivatives.** Each `.deb` works only on its Ubuntu release (it uses that release's
-    Python); `cat /etc/os-release` shows which one you have. In a terminal, in the folder where you downloaded
+**Ubuntu and its derivatives.** In a terminal, in the folder where you downloaded
     the file:
 
-    ```bash
-    sudo apt install ./psort_*.deb
-    ```
+```bash
+sudo apt install ./psort_*.deb
+```
 
-    This also installs the libraries Psort needs (GTK and WebKitGTK). Start Psort from the applications menu,
-    or with `psort` in a terminal.
+This also installs the libraries Psort needs (GTK and WebKitGTK). Start Psort from the applications menu,
+or with `psort` in a terminal.
 
-    **Any other distribution: Flatpak.** If Flatpak is not installed yet (it is on Fedora, Linux Mint and
-    Pop!_OS), install it with your package manager (`sudo apt install flatpak` on Debian) and add Flathub:
+**Any other distribution: Flatpak.** If Flatpak is not installed yet (it is on Fedora, Linux Mint and
+Pop!_OS), install it with your package manager (`sudo apt install flatpak` on Debian) and add Flathub:
 
-    ```bash
-    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-    ```
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
 
-    Then, in the folder where you downloaded the file:
+Then, in the folder where you downloaded the file:
 
-    ```bash
-    flatpak install --user ./Psort-*.flatpak
-    ```
+```bash
+flatpak install --user ./Psort-*.flatpak
+```
 
-    The first Flatpak install also downloads the GNOME runtime (a few hundred MB, shared with other Flatpak
-    apps). Start Psort from the applications menu, or with `flatpak run com.ruggerovalli.psort`.
+The first Flatpak install also downloads the GNOME runtime (a few hundred MB, shared with other Flatpak
+apps). Start Psort from the applications menu, or with `flatpak run com.ruggerovalli.psort`.
 
 ## Updating
 

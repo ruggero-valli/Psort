@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Psort · training data</title>
+<title>Zenith · training data</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
@@ -24,7 +24,7 @@
   <table class="batches" id="lists"></table>
 
   <h3 class="section">Your library</h3>
-  <p class="hint">Papers you saved elsewhere. Psort looks for new papers that resemble them or share their
+  <p class="hint">Papers you saved elsewhere. Zenith looks for new papers that resemble them or share their
     authors; until you have rated some papers, this is all the ranking has to go on. Export your library from
     Zotero, Mendeley, JabRef, BibDesk, Paperpile, ADS… as BibTeX (.bib) or RIS (.ris).</p>
   <div class="actions">
@@ -44,7 +44,7 @@
   </div>
 
   <h3 class="section">Your data</h3>
-  <p class="hint">A backup is one file with all your data (ratings, lists, library, papers), to move Psort to
+  <p class="hint">A backup is one file with all your data (ratings, lists, library, papers), to move Zenith to
     another computer. Restoring replaces all current data; a copy of it is kept next to the database.</p>
   <div class="actions">
     <button id="backup">⤓ Download backup</button>
@@ -52,7 +52,7 @@
   </div>
   <p class="hint" id="embhint"></p>
   <div class="actions">
-    <label class="button">⤒ Restore from a backup…<input type="file" id="restorefile" accept=".psort"></label>
+    <label class="button">⤒ Restore from a backup…<input type="file" id="restorefile" accept=".zenith,.psort,.sqlite"></label>
     <button id="exportbib">Reading list as BibTeX</button>
     <button id="exportcsv">All ratings as CSV</button>
     <span class="hint" id="restorestatus"></span>
@@ -154,7 +154,7 @@ function renderBackup(b) {
   const mins = Math.max(1, Math.round(b.papers_embedded / 1000));   // ~15 papers/s on a CPU, both models
   document.getElementById("embhint").textContent =
     `A full backup is ${fmt(b.with_mb)}. The smaller one is ${fmt(b.without_mb)}: it leaves out data that ` +
-    `Psort recomputes from the papers' text (the embeddings), which takes roughly ${mins} minute${mins > 1 ? "s" : ""} ` +
+    `Zenith recomputes from the papers' text (the embeddings), which takes roughly ${mins} minute${mins > 1 ? "s" : ""} ` +
     "the first time you open a list.";
 }
 
@@ -215,7 +215,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("restorefile").onchange = async (e) => {
     const f = e.target.files[0], s = document.getElementById("restorestatus");
     if (!f) return;
-    if (!await ask(`Replace ALL your current Psort data with ${f.name}? A copy of the current data is kept.`,
+    if (!await ask(`Replace ALL your current Zenith data with ${f.name}? A copy of the current data is kept.`,
                    {ok: "Replace my data", danger: true})) {
       e.target.value = ""; return;
     }

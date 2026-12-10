@@ -8,7 +8,7 @@ import hashlib
 import numpy as np
 import pytest
 
-from psort import embed
+from zenith_papers import embed
 
 onnx = pytest.importorskip("onnx")
 from onnx import TensorProto, helper  # noqa: E402
@@ -40,7 +40,7 @@ def tiny_model(path):
          helper.make_tensor("axis1", TensorProto.INT64, [1], [1]),
          helper.make_tensor("axis2", TensorProto.INT64, [1], [2]),
          helper.make_tensor("zero", TensorProto.INT64, [], [0])])
-    # IR 8, opset 17: the format of the published models, readable by every onnxruntime Psort supports
+    # IR 8, opset 17: the format of the published models, readable by every onnxruntime Zenith supports
     onnx.save(helper.make_model(graph, ir_version=8, opset_imports=[helper.make_opsetid("", 17)]), path)
 
 
@@ -67,7 +67,7 @@ def release(tmp_path, monkeypatch):
                        for f in ("model.onnx", "tokenizer.json")}
     monkeypatch.setattr(embed, "RELEASE", rel.as_uri())
     monkeypatch.setattr(embed, "MODEL_FILES", files)
-    monkeypatch.setenv("PSORT_MODELS_DIR", str(tmp_path / "models"))
+    monkeypatch.setenv("ZENITH_MODELS_DIR", str(tmp_path / "models"))
     monkeypatch.setattr(embed, "_loaded", {})
     return rel
 
@@ -110,7 +110,7 @@ def test_damaged_or_unreachable_download(release, tmp_path, monkeypatch):
 
 
 def test_embed_missing_with_the_stand_in(release, con, monkeypatch):
-    from psort import db
+    from zenith_papers import db
     for k, title in enumerate(["Binary stars", "Galaxy clusters", "Mass transfer"]):
         db.upsert_paper(con, {"id": f"2612.0000{k}", "title": title, "abstract": "binary stars .", "authors": ["A. B."],
                               "origin": "arxiv"})
@@ -126,7 +126,7 @@ def test_embed_missing_with_the_stand_in(release, con, monkeypatch):
 
 def test_embed_missing_only_what_is_needed(con, monkeypatch):
     """With ids: those, the library and the lists' papers; papers fetched but never shown wait."""
-    from psort import db
+    from zenith_papers import db
     for pid in ("2612.00001", "2612.00002", "2612.00003", "lib1"):
         db.upsert_paper(con, {"id": pid, "title": pid, "abstract": "", "authors": [], "origin": "arxiv"})
     iid = db.new_import(con, "bibtex", "x.bib")

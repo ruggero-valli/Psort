@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Psort App
+Name=Zenith App
 Comment=Sort today's arXiv astro-ph papers by your interests
-Exec=@ROOT@/scripts/psort-app.sh
-Icon=@ROOT@/src/psort/web/logo.svg
+Exec=@ROOT@/scripts/zenith-app.sh
+Icon=@ROOT@/src/zenith_papers/web/logo.svg
 Terminal=false
 Categories=Science;Astronomy;
 StartupNotify=true

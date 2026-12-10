@@ -1,16 +1,16 @@
-# Package metadata. Development uses the conda env (environment.yml) and scripts/psort-app.sh; the installers for
+# Package metadata. Development uses the conda env (environment.yml) and scripts/zenith-app.sh; the installers for
 # Mac / Windows / Linux are built with Briefcase (end of this file).
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "psort"
+name = "zenith-papers"
 dynamic = ["version"]
 description = "Personal arXiv paper sorter: ranks new papers by what you want to read"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "src/psort/web/vendor/katex/LICENSE"]
+license-files = ["LICENSE", "src/zenith_papers/web/vendor/katex/LICENSE"]
 authors = [{ name = "Ruggero Valli" }]
 requires-python = ">=3.10"
 dependencies = [
@@ -39,16 +39,16 @@ export = [
 test = ["pytest", "httpx", "onnx"]
 
 [project.scripts]
-psort = "psort.__main__:main"
+zenith-papers = "zenith_papers.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-psort = ["defaults.toml", "web/**/*"]
+zenith_papers = ["defaults.toml", "web/**/*"]
 
 [tool.setuptools.dynamic]
-version = { attr = "psort.__version__" }
+version = { attr = "zenith_papers.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -59,24 +59,24 @@ pythonpath = ["src"]
 #   pip install briefcase && pip wheel --no-deps proxy-tools -w wheels && export PIP_FIND_LINKS=$PWD/wheels
 #   briefcase create && briefcase build && briefcase package --adhoc-sign
 # Flatpak (any Linux): the same with `linux flatpak` after each command (needs flatpak and flatpak-builder).
-# `version` must match psort.__version__ (checked by tests/test_packaging.py).
+# `version` must match zenith_papers.__version__ (checked by tests/test_packaging.py).
 
 [tool.briefcase]
-project_name = "Psort"
+project_name = "Zenith"
 bundle = "io.github.ruggero-valli"
-version = "0.1.4"
-url = "https://github.com/ruggero-valli/Psort"
+version = "0.2.0"
+url = "https://github.com/ruggero-valli/Zenith"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Ruggero Valli", email = "17302635+ruggero-valli@users.noreply.github.com"}]
 
-[tool.briefcase.app.psort]
-formal_name = "Psort"
+[tool.briefcase.app.zenith-papers]
+formal_name = "Zenith"
 description = "Personal arXiv paper sorter: ranks new papers by what you want to read"
-long_description = """Psort sorts each day's new arXiv papers by how likely you are to want to read them, and \
+long_description = """Zenith sorts each day's new arXiv papers by how likely you are to want to read them, and \
 learns from your one-key ratings and your bibliography. Everything runs on your computer."""
-icon = "packaging/icons/psort"           # .icns (macOS), .ico (Windows), PNGs 16-512 (Linux)
-sources = ["src/psort"]
+icon = "packaging/icons/zenith"           # .icns (macOS), .ico (Windows), PNGs 16-512 (Linux)
+sources = ["src/zenith_papers"]
 requires = [
     "numpy",
     "scipy",
@@ -90,12 +90,12 @@ requires = [
     "tomli; python_version < '3.11'",
 ]
 
-[tool.briefcase.app.psort.macOS]
+[tool.briefcase.app.zenith-papers.macOS]
 # Apple Silicon only: a universal build would have to merge single-architecture wheels (pydantic-core).
 universal_build = false
 min_os_version = "14.0"                 # onnxruntime's wheels need macOS 14 (Sonoma)
 
-[tool.briefcase.app.psort.linux.system.debian]
+[tool.briefcase.app.zenith-papers.linux.system.debian]
 requires = ["pygobject<3.51"]           # 3.51+ needs girepository-2.0, which Ubuntu 22.04 and 24.04 lack
 system_requires = ["libgirepository1.0-dev", "libcairo2-dev", "pkg-config"]
 system_runtime_requires = [
@@ -106,8 +106,8 @@ system_runtime_requires = [
 ]
 
 # One package for every distribution: its own Python, GTK and WebKitGTK from the GNOME runtime (Flathub).
-# Data in ~/.var/app/com.ruggerovalli.psort/data/psort.
-[tool.briefcase.app.psort.linux.flatpak]
+# Data in ~/.var/app/com.ruggerovalli.zenith-papers/data/zenith-papers.
+[tool.briefcase.app.zenith-papers.linux.flatpak]
 bundle = "com.ruggerovalli"               # a Flatpak ID has no "-" except in its last part (ruggerovalli.com)
 requires = ["pygobject"]
 flatpak_runtime = "org.gnome.Platform"
@@ -117,5 +117,5 @@ flatpak_sdk = "org.gnome.Sdk"
 requirement_installer_args = ["--find-links", "wheels"]
 finish_arg."filesystem=home" = true     # pick a .bib anywhere, save backups anywhere
 
-[tool.briefcase.app.psort.windows]
+[tool.briefcase.app.zenith-papers.windows]
 requires = ["tzdata"]                   # Windows has no time zone database

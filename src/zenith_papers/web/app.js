@@ -75,8 +75,8 @@ function el(tag, attrs = {}, text) {
   return e;
 }
 
-const savedPos = (lid) => parseInt(localStorage.getItem("psort.pos." + lid) || "-1", 10);
-const savePos = () => S.list && localStorage.setItem("psort.pos." + S.list.id, S.pos);
+const savedPos = (lid) => parseInt(localStorage.getItem("zenith.pos." + lid) || "-1", 10);
+const savePos = () => S.list && localStorage.setItem("zenith.pos." + S.list.id, S.pos);
 
 function urls(p) {
   if (p.is_arxiv) return {abs: `https://arxiv.org/abs/${p.id}`, pdf: `https://arxiv.org/pdf/${p.id}`};
@@ -109,11 +109,11 @@ async function showStart() {
   setListInfo(null);
   $("progress").textContent = "";
   const opt = await call("/api/options");
-  if (opt.fresh && !localStorage.getItem("psort.welcomed")) {   // a new user: the welcome page first
+  if (opt.fresh && !localStorage.getItem("zenith.welcomed")) {   // a new user: the welcome page first
     location.replace("/welcome");
     return;
   }
-  $("version").textContent = `Psort ${opt.version} · ${opt.categories.join(", ")}`;
+  $("version").textContent = `Zenith ${opt.version} · ${opt.categories.join(", ")}`;
   checkUpdate();
   const L = opt.listings;
   $("testbanner").classList.toggle("hidden", !opt.test_mode);
@@ -145,13 +145,13 @@ async function showStart() {
   }
 }
 
-/** Say when a newer Psort exists (asked once per start screen; silent when offline). */
+/** Say when a newer Zenith exists (asked once per start screen; silent when offline). */
 async function checkUpdate() {
   try {
     const u = await call("/api/update");
     if (!u.newer) return;
     const box = $("update");
-    box.replaceChildren("Psort " + u.newer.version + " is available (you have " + u.current + "). ",
+    box.replaceChildren("Zenith " + u.newer.version + " is available (you have " + u.current + "). ",
       el("a", {href: u.newer.url, target: "_blank", rel: "noopener"}, "Download it"),
       " — your data is kept when you install it.");
     box.classList.remove("hidden");
@@ -397,7 +397,7 @@ async function runSearch() {
     }
     leave();
     S.beforeSearch = base;
-    localStorage.removeItem("psort.pos." + res.list.id);
+    localStorage.removeItem("zenith.pos." + res.list.id);
     startList(res);
     toast(`${res.items.length} of ${res.n_searched} papers match`, 2000);
   } catch (e) {

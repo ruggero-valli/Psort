@@ -7,7 +7,7 @@ Submissions close at 14:00 US-Eastern, Monday–Friday. Each window is announced
     ...            Thu 14:00 -> listing dated Fri
     window closing Fri 14:00 -> announced Sun 20:00, listing dated Mon
 
-The "announcement date" used throughout Psort is that listing date (it matches the RSS pubDate).
+The "announcement date" used throughout Zenith is that listing date (it matches the RSS pubDate).
 arXiv holidays are not modelled; the RSS date overrides the computed one when available.
 """
 from datetime import date, datetime, time, timedelta, timezone

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Psort · settings</title>
+<title>Zenith · settings</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
@@ -15,7 +15,7 @@
   <p class="hint">Settings are saved as soon as you change them, and travel with your backups.</p>
 
   <h3 class="section">arXiv categories</h3>
-  <p class="hint">Psort fetches and lists the papers in these categories, including papers cross-listed to them
+  <p class="hint">Zenith fetches and lists the papers in these categories, including papers cross-listed to them
     from elsewhere. A change applies from the next list you open.</p>
   <div id="categories"></div>
   <div class="actions">
@@ -24,9 +24,9 @@
   </div>
 
   <h3 class="section">Language models</h3>
-  <p class="hint">Psort compares papers through two language models: <b>bge</b> (always used; also for search and
+  <p class="hint">Zenith compares papers through two language models: <b>bge</b> (always used; also for search and
     keywords) and <b>SPECTER2</b>, trained on citations between papers. SPECTER2 makes the ranking clearly better
-    while you have few ratings; with many ratings, bge alone does about as well. Without SPECTER2, Psort downloads
+    while you have few ratings; with many ratings, bge alone does about as well. Without SPECTER2, Zenith downloads
     half as much (about 220 MB instead of 440 MB) and prepares new lists twice as fast. Changing this retrains
     the model.</p>
   <div class="actions">
@@ -45,21 +45,21 @@
 
   <h3 class="section">Updates</h3>
   <div class="actions">
-    <label><input type="checkbox" id="updates"> tell me when a new version of Psort is available</label>
+    <label><input type="checkbox" id="updates"> tell me when a new version of Zenith is available</label>
     <span class="hint" id="updstatus"></span>
   </div>
-  <p class="hint">Psort asks GitHub, at most once a day, for the latest version number. Nothing else is sent.
-    You have Psort <span id="version"></span>.</p>
+  <p class="hint">Zenith asks GitHub, at most once a day, for the latest version number. Nothing else is sent.
+    You have Zenith <span id="version"></span>.</p>
 
   <h3 class="section">Where your data is</h3>
   <p class="hint">Your data (one database file and the trained model): <span class="path" id="datadir"></span></p>
   <p class="hint">The language models: <span class="path" id="modelsdir"></span></p>
-  <p class="hint">To move Psort to another computer, use a backup (<a href="/training">Training data</a> page).</p>
+  <p class="hint">To move Zenith to another computer, use a backup (<a href="/training">Training data</a> page).</p>
 </div>
 <script>
 const NUMBERS = [
   ["ranking", "explore_every", "Explore every … papers",
-   "Every N-th paper of a list comes from much lower in the ranking, so your ratings also cover what Psort ranks low. 0 = never."],
+   "Every N-th paper of a list comes from much lower in the ranking, so your ratings also cover what Zenith ranks low. 0 = never."],
   ["learning", "half_life_long_days", "Long memory (days)",
    "A rating counts half after this many days in the model of your lasting interests."],
   ["learning", "half_life_short_days", "Short memory (days)",
@@ -67,7 +67,7 @@ const NUMBERS = [
   ["learning", "short_weight", "Share of the short memory",
    "Between 0 (lasting interests only) and 1 (current interests only)."],
   ["learning", "C", "Regularisation C",
-   "Smaller = smoother model, less sensitive to single ratings. See `psort evaluate`."],
+   "Smaller = smoother model, less sensitive to single ratings. See `zenith-papers evaluate`."],
 ];
 
 let S;          // the server's settings: {values, defaults, changed, data_dir, models_dir, version}

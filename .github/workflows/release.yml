@@ -1,4 +1,4 @@
-# Installers of Psort, built with Briefcase: Linux (.deb for Ubuntu 26.04, 24.04 and 22.04; Flatpak for any
+# Installers of Zenith, built with Briefcase: Linux (.deb for Ubuntu 26.04, 24.04 and 22.04; Flatpak for any
 # distribution), macOS (.dmg, Apple Silicon) and Windows (.msi).
 # Each is installed and started with --selftest (window, pages, libraries) before it is kept.
 #   - run by hand (Actions → Release → Run workflow): installers as workflow artifacts only
@@ -52,8 +52,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           want="${GITHUB_REF_NAME#v}"
-          have=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/psort/__init__.py)
-          test "$want" = "$have" || { echo "tag $GITHUB_REF_NAME but psort.__version__ = $have"; exit 1; }
+          have=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/zenith_papers/__init__.py)
+          test "$want" = "$have" || { echo "tag $GITHUB_REF_NAME but zenith_papers.__version__ = $have"; exit 1; }
 
       # A .deb is built with the system python3; the others bundle their own Python.
       - uses: actions/setup-python@v6
@@ -95,15 +95,15 @@ jobs:
         if: matrix.deb
         run: |
           sudo apt-get install -y ./dist/*.deb
-          xvfb-run -a psort --selftest
+          xvfb-run -a zenith-papers --selftest
 
       - name: Install and self-test (Flatpak)
         if: matrix.name == 'flatpak'
         run: |
           # the build already installed the app: test the downloadable bundle instead
-          flatpak uninstall --user -y --noninteractive com.ruggerovalli.psort
+          flatpak uninstall --user -y --noninteractive com.ruggerovalli.zenith-papers
           flatpak install --user -y --noninteractive dist/*.flatpak
-          app=$(flatpak list --app --columns=application | grep -i psort)
+          app=$(flatpak list --app --columns=application | grep -i zenith-papers)
           # the sandbox has its own /tmp: the self-test writes its logs to a host folder instead
           mkdir -p "$RUNNER_TEMP/selftest"
           dbus-run-session -- xvfb-run -a flatpak run --filesystem="$RUNNER_TEMP/selftest" \
@@ -112,8 +112,8 @@ jobs:
       - name: Install and self-test (macOS)
         if: runner.os == 'macOS'
         run: |
-          hdiutil attach dist/*.dmg -mountpoint /Volumes/Psort
-          /Volumes/Psort/Psort.app/Contents/MacOS/Psort --selftest
+          hdiutil attach dist/*.dmg -mountpoint /Volumes/Zenith
+          /Volumes/Zenith/Zenith.app/Contents/MacOS/Zenith --selftest
 
       - name: Install and self-test (Windows)
         if: runner.os == 'Windows'
@@ -121,9 +121,9 @@ jobs:
         run: |
           $msi = (Get-ChildItem dist\*.msi)[0].FullName
           Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait
-          $exe = Get-ChildItem -Recurse -Filter "Psort.exe" -ErrorAction SilentlyContinue `
+          $exe = Get-ChildItem -Recurse -Filter "Zenith.exe" -ErrorAction SilentlyContinue `
             "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" | Select-Object -First 1
-          if (-not $exe) { Get-Content install.log -Tail 50; throw "installed Psort.exe not found" }
+          if (-not $exe) { Get-Content install.log -Tail 50; throw "installed Zenith.exe not found" }
           Write-Host "installed at $($exe.FullName)"
           $p = Start-Process $exe.FullName -ArgumentList "--selftest" -Wait -PassThru
           exit $p.ExitCode
@@ -136,9 +136,9 @@ jobs:
           tmp = pathlib.Path(tempfile.gettempdir())
           logs = []
           for tmp in (tmp, pathlib.Path(os.environ["RUNNER_TEMP"]) / "selftest"):
-              logs += [tmp / "psort-selftest.txt", tmp / "psort-selftest.log", *map(pathlib.Path, glob.glob(str(tmp / "psort-selftest-*" / "*.log")))]
+              logs += [tmp / "zenith-selftest.txt", tmp / "zenith-selftest.log", *map(pathlib.Path, glob.glob(str(tmp / "zenith-selftest-*" / "*.log")))]
           home = pathlib.Path.home()
-          logs += [home / "AppData/Local/Psort/psort.log"]
+          logs += [home / "AppData/Local/Zenith/zenith.log"]
           for f in logs:
               if f.exists():
                   print(f"===== {f}\n{f.read_text(errors='replace')}")
@@ -154,7 +154,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: psort-${{ matrix.name }}
+          name: zenith-papers-${{ matrix.name }}
           path: dist/*
 
   release:
@@ -177,7 +177,7 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           # this version's section of the CHANGELOG
           awk -v v="$ver" '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' CHANGELOG.md > notes.md
-          printf '\n---\nInstall: see the [user guide](https://ruggero-valli.github.io/Psort/install/). ' >> notes.md
-          printf 'The installers are not signed: the guide explains how to open Psort the first time.\n' >> notes.md
+          printf '\n---\nInstall: see the [user guide](https://ruggero-valli.github.io/Zenith/install/). ' >> notes.md
+          printf 'The installers are not signed: the guide explains how to open Zenith the first time.\n' >> notes.md
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Psort $ver" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --title "Zenith $ver" --notes-file notes.md

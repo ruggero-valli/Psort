@@ -1,11 +1,11 @@
-"""Backups: one .psort file (a zip) with everything needed to continue on another computer.
+"""Backups: one .zenith file (a zip) with everything needed to continue on another computer.
 
-    psort.sqlite    consistent snapshot of the database (SQLite backup API: safe while the app runs)
+    zenith.sqlite    consistent snapshot of the database (SQLite backup API: safe while the app runs)
     manifest.json   app version, schema version, date, counts
 
 Embeddings can be left out (they are ~3 kB per paper and are recomputed from the text); the trained model is
 never included (it is retrained in seconds). Restoring replaces the current data, after saving a copy of it.
-A plain database file (psort.sqlite from another data folder) can be restored the same way.
+A plain database file (zenith.sqlite from another data folder) can be restored the same way.
 """
 import json
 import sqlite3
@@ -16,7 +16,8 @@ from pathlib import Path
 
 from . import __version__, db
 
-DB_NAME, MANIFEST = "psort.sqlite", "manifest.json"
+DB_NAME, MANIFEST = "zenith.sqlite", "manifest.json"
+PSORT_DB_NAME = "psort.sqlite"                          # the database's name in a backup made by Psort
 FORMAT = 1
 
 
@@ -35,7 +36,7 @@ def _counts(con):
 
 
 def default_name():
-    return f"psort-backup-{datetime.now().strftime('%Y-%m-%d')}.psort"
+    return f"zenith-backup-{datetime.now().strftime('%Y-%m-%d')}.zenith"
 
 
 def export(con, out_path, embeddings=True):
@@ -75,24 +76,25 @@ def read_manifest(path):
         try:
             version = con.execute("PRAGMA user_version").fetchone()[0]
             if version > db.SCHEMA_VERSION:
-                raise BackupError("this database was written by a newer Psort; please update Psort")
+                raise BackupError("this database was written by a newer Zenith; please update Zenith")
             return {"format": FORMAT, "app_version": "?", "schema_version": version,
                     "created": datetime.fromtimestamp(Path(path).stat().st_mtime, timezone.utc)
                                        .isoformat(timespec="seconds"),
                     "embeddings": True, "counts": _counts(con)}
         except sqlite3.DatabaseError as e:
-            raise BackupError(f"not a Psort database ({e})")
+            raise BackupError(f"not a Zenith database ({e})")
         finally:
             con.close()
     try:
         with zipfile.ZipFile(path) as z:
-            if not {DB_NAME, MANIFEST} <= set(z.namelist()):
-                raise BackupError("not a Psort backup (files missing)")
+            names = set(z.namelist())
+            if MANIFEST not in names or not names & {DB_NAME, PSORT_DB_NAME}:
+                raise BackupError("not a Zenith backup (files missing)")
             m = json.loads(z.read(MANIFEST))
     except zipfile.BadZipFile:
-        raise BackupError("not a Psort backup (not a zip file)")
+        raise BackupError("not a Zenith backup (not a zip file)")
     if m.get("format", 0) > FORMAT or m.get("schema_version", 0) > db.SCHEMA_VERSION:
-        raise BackupError(f"this backup was made by a newer Psort ({m.get('app_version')}); please update Psort")
+        raise BackupError(f"this backup was made by a newer Zenith ({m.get('app_version')}); please update Zenith")
     return m
 
 
@@ -111,7 +113,8 @@ def restore(path, db_path, model_path=None):
             src.close()
         else:
             with zipfile.ZipFile(path) as z:
-                z.extract(DB_NAME, tmp)
+                name = DB_NAME if DB_NAME in z.namelist() else PSORT_DB_NAME
+                (Path(tmp) / DB_NAME).write_bytes(z.read(name))
         incoming = db.connect(Path(tmp) / DB_NAME)       # checks it and migrates an older backup
         try:
             incoming.execute("SELECT COUNT(*) FROM papers").fetchone()

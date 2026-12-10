@@ -55,7 +55,7 @@ def start(kind, work, *args):
                 traceback.print_exc()
             job.state = "error"
 
-    threading.Thread(target=run, name=f"psort-{kind}-{job.id}", daemon=True).start()
+    threading.Thread(target=run, name=f"zenith-{kind}-{job.id}", daemon=True).start()
     return job
 
 

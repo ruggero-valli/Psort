@@ -1,8 +1,8 @@
-"""Psort in its own window: the server runs in this process on a free localhost port, and a native web view
+"""Zenith in its own window: the server runs in this process on a free localhost port, and a native web view
 (pywebview: WebKitGTK on Linux, WKWebView on macOS, WebView2 on Windows) shows its pages. Closing the main
-window ends Psort.
+window ends Zenith.
 
-The pages call the `Api` below through window.pywebview.api (see web/desktop.js): Psort's own pages open in
+The pages call the `Api` below through window.pywebview.api (see web/desktop.js): Zenith's own pages open in
 the same window, other links in the system browser, files are saved through a Save dialog. The window title
 follows the page's.
 """
@@ -43,7 +43,7 @@ class Api:
                 m = re.search(r'filename="([^"]+)"', r.headers.get("Content-Disposition", ""))
         except urllib.error.HTTPError as e:
             return {"error": e.read().decode(errors="replace") or str(e)}
-        name = m.group(1) if m else "psort-export"
+        name = m.group(1) if m else "zenith-export"
         window = webview.active_window() or webview.windows[0]
         chosen = window.create_file_dialog(webview.FileDialog.SAVE, directory=str(Path.home()),
                                            save_filename=name)
@@ -69,10 +69,10 @@ def start_server():
         if srv.started:
             return f"http://127.0.0.1:{port}"
         time.sleep(0.05)
-    raise RuntimeError("the Psort server did not start within 30 s")
+    raise RuntimeError("the Zenith server did not start within 30 s")
 
 
-SELFTEST_FILE = Path(tempfile.gettempdir()) / "psort-selftest.txt"
+SELFTEST_FILE = Path(tempfile.gettempdir()) / "zenith-selftest.txt"
 
 # Run in the page: (check name, JavaScript returning true when it passes).
 PAGE_CHECKS = [
@@ -103,7 +103,7 @@ def selftest(window, base, result):
         check("libraries", False, traceback.format_exc())
     try:                                         # HTTPS works (certificates found): arXiv and the models
         import urllib.request
-        with urllib.request.urlopen("https://github.com/ruggero-valli/Psort", timeout=30) as r:
+        with urllib.request.urlopen("https://github.com/ruggero-valli/Zenith", timeout=30) as r:
             check("https", r.status == 200, r.status)
     except Exception:
         check("https", False, traceback.format_exc())
@@ -139,9 +139,9 @@ def run(debug=False, selftest_mode=False):
     base = start_server()
     print(f"server at {base}; pywebview {getattr(webview, '__version__', '?')}", flush=True)
     api = Api(base)
-    window = webview.create_window("Psort", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
+    window = webview.create_window("Zenith", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
                                    maximized=not selftest_mode, text_select=True, zoomable=True)
-    window.events.loaded += lambda: window.set_title(window.evaluate_js("document.title") or "Psort")
+    window.events.loaded += lambda: window.set_title(window.evaluate_js("document.title") or "Zenith")
     # The window icon matters on Linux only (macOS and Windows take the app's). Windows would need an .ico;
     # on Linux a PNG (an SVG needs a pixbuf loader that may be missing).
     icon = Path(__file__).with_name("web") / "logo.png" if sys.platform.startswith("linux") else None

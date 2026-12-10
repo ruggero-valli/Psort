@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Psort logo: papers as stars of increasing brightness, rising to the brightest one -->
+  <!-- Zenith logo: papers as stars of increasing brightness, rising to the brightest one -->
   <path d="M8 54L22 42 33 46 44 28 54 12" fill="none" stroke="#2f5fb3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="8" cy="54" r="3.4" fill="#8a919a"/>
   <circle cx="22" cy="42" r="4" fill="#7a828c"/>

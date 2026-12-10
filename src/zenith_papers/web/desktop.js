@@ -1,5 +1,5 @@
 /**
- * In the Psort app window (pywebview) instead of a browser tab: Psort's own pages open in the same window
+ * In the Zenith app window (pywebview) instead of a browser tab: Zenith's own pages open in the same window
  * (also those meant for a new tab), every other link opens in the system browser, and downloads go through
  * a Save dialog (desktopSave). In a browser this file does nothing.
  */

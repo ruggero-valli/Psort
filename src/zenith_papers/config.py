@@ -1,4 +1,4 @@
-"""Settings: the defaults (defaults.toml, shipped with Psort) overridden by the user's values, which are
+"""Settings: the defaults (defaults.toml, shipped with Zenith) overridden by the user's values, which are
 stored in the database (table `settings`, so they travel with backups).
 
 load() returns one dict: {section: {key: value}} plus
@@ -35,7 +35,7 @@ def load(con=None, folder=None):
         apply(cfg, con)
     folder = Path(folder or paths.data_dir())
     cfg["data"] = {"dir": str(folder), "db": str(paths.db_path(folder))}
-    cfg["test_mode"] = os.environ.get("PSORT_TEST") == "1"
+    cfg["test_mode"] = os.environ.get("ZENITH_TEST") == "1"
     return cfg
 
 

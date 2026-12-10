@@ -1,6 +1,6 @@
-# Psort — design and roadmap
+# Zenith — design and roadmap
 
-What Psort does for its user is in the [README](README.md); what changed and when, in the
+What Zenith does for its user is in the [README](README.md); what changed and when, in the
 [CHANGELOG](CHANGELOG.md). This file holds the design decisions and what is left to do.
 
 ## 1. Goal and constraints
@@ -47,7 +47,7 @@ users.
   the Settings page; type and range checked. A change of the learning settings makes the model stale.
 - First run: `/api/options` reports `fresh` (no list, no library) and the start screen sends the user to the
   welcome page (categories, bibliography, keywords, SPECTER2, first list), once.
-- Backup: `.psort` = zip of a consistent SQLite snapshot + `manifest.json` (app and schema version, date,
+- Backup: `.zenith` = zip of a consistent SQLite snapshot + `manifest.json` (app and schema version, date,
   counts); embeddings optional, the model is not included (retrained). Restore checks and migrates the file in a
   temporary folder, saves the current database, then replaces the data. Keeping the data folder in
   Dropbox/Syncthing is discouraged (SQLite + WAL does not survive file sync).
@@ -81,7 +81,7 @@ users.
   in the library.
 
 ### 2.4 Evaluation
-`psort evaluate` cross-validates over papers: share of held-out stars in the top 10 % of their list (ranked
+`zenith-papers evaluate` cross-validates over papers: share of held-out stars in the top 10 % of their list (ranked
 against the unrated rest), their median percentile, star AUC, tier correlation, pairwise accuracy; baseline:
 library similarity alone. `--drop` removes feature groups (`knn`, `authors`, `specter2`, `bge`); `--models bge`
 evaluates the bge-only setting.
@@ -107,7 +107,7 @@ stays on by default.
 - **License:** MIT (KaTeX, vendored, is MIT). The two models are redistributed converted to ONNX on the GitHub
   release `models-1`, with their licenses and credits in the release notes (SPECTER2 Apache-2.0, bge MIT).
 - **Repository:** public on GitHub; installers on GitHub Releases; no PyPI.
-- **Versioning:** SemVer, `0.x` until the data format settles. The version is `psort.__version__` (`X.Y.Z.devN`
+- **Versioning:** SemVer, `0.x` until the data format settles. The version is `zenith_papers.__version__` (`X.Y.Z.devN`
   between releases), equal to `[tool.briefcase] version` and to the tag `vX.Y.Z` (both checked); shown on the
   start screen and in Settings. Separate internal versions: DB schema (`user_version`) and model (`learn.VERSION`, retrain on mismatch).
 - **Distribution:** installers built with BeeWare Briefcase by `.github/workflows/release.yml`: `.dmg` (Apple
@@ -119,26 +119,26 @@ stays on by default.
   `.dmg` of an existing tag and adds it to the release (macOS runners are often busy). Windows: pywebview's
   window icon must be an `.ico`, so none is passed (the app has its own).
 - **Docs:** user guide in `docs/` (MkDocs Material), published to GitHub Pages by `.github/workflows/docs.yml`
-  (<https://ruggero-valli.github.io/Psort/>, redirected to the owner's custom domain). `?` in the top bar opens
+  (<https://ruggero-valli.github.io/Zenith/>, redirected to the owner's custom domain). `?` in the top bar opens
   the guide at the current page's section.
 - **Own window:** pywebview (WebKit / WebView2 / WebKitGTK) with the server in the same process; own pages open
   in the same window, other links in the system browser, downloads through a Save dialog. The window is the only
-  way to run Psort; development uses it too (`scripts/psort-app.sh`, `--test` for a copy of the data).
+  way to run Zenith; development uses it too (`scripts/zenith-app.sh`, `--test` for a copy of the data).
 - **No PyTorch in the installers:** both models as ONNX (SPECTER2 with its adapter in the graph), run with ONNX
   Runtime on the CPU, downloaded once (440 MB, SHA-256 checked, with progress) from the release `models-1` into a
   models folder shared by all data folders (`paths.models_dir()`). The user can switch SPECTER2 off (bge only:
   220 MB, 2× faster); embeddings are cached per model. Keep only the better model once the data decides (§5).
 - **Bibliography import:** BibTeX and RIS (arXiv id, DOI, ADS bibcode, title, authors, abstract, date added);
   missing abstracts from arXiv by id (OpenAlex for DOI-only: optional). Each file is a named import.
-- **Moving data:** `.psort` backup + restore (replace); readable exports as BibTeX (reading list) and CSV
+- **Moving data:** `.zenith` backup + restore (replace); readable exports as BibTeX (reading list) and CSV
   (ratings).
 
 ### 3.1 Target layout
 ```
 pyproject.toml  LICENSE  CHANGELOG.md  README.md  docs/
-src/psort/
+src/zenith_papers/
   app.py            # pywebview window + in-process server; --browser for development
-  cli.py            # psort [fetch|import|embed|train|evaluate|export|import-backup|stats]
+  cli.py            # zenith-papers [fetch|import|embed|train|evaluate|export|import-backup|stats]
   paths.py          # per-user data folder (platformdirs), --data-dir (replaces test mode)
   settings.py       # defaults + user settings (stored in the data folder / DB, edited in the UI)
   store/            # connection, schema, migrations, queries, backup export/import
@@ -158,17 +158,17 @@ tests/
 | R7 ◐ | First release | 0.1.3 published (all six installers self-tested; tried by hand on Linux, Mac and Windows); left: 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
 | U1 | Appearance | a light / dark / system switch on the Settings page (now the pages follow the system's setting); dark chart colours stay validated (dataviz checks) |
-| P1 | Speed | int8 language models again (rejected in R3: §2.4 and §5): re-run `psort evaluate` with today's ratings; if the loss stays small, release `models-2` and re-embed |
+| P1 | Speed | int8 language models again (rejected in R3: §2.4 and §5): re-run `zenith-papers evaluate` with today's ratings; if the loss stays small, release `models-2` and re-embed |
 | P2 | Size | leave sympy (from onnxruntime), huggingface_hub and hf_xet (from tokenizers) out of the installers: unused, ~45 MB of the ~350 MB installed (Briefcase cleanup); the self-test must still pass |
-| P3 | Size | scikit-learn and SciPy (~180 MB installed) replaced by numpy: the logistic regression in `learn.fit`, `roc_auc_score` and `spearmanr` in `learn.evaluate`; same `psort evaluate` numbers before and after |
+| P3 | Size | scikit-learn and SciPy (~180 MB installed) replaced by numpy: the logistic regression in `learn.fit`, `roc_auc_score` and `spearmanr` in `learn.evaluate`; same `zenith-papers evaluate` numbers before and after |
 | S1 | Stats: where the papers landed | every listing the same width; only the viewed part of each list (papers never shown leave no mark) |
 | S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
 
-Development caveat: "Psort App" runs this checkout's code on the real data, so opening it while editing runs
-half-finished code there. Use `scripts/psort-app.sh app --test` meanwhile.
+Development caveat: "Zenith App" runs this checkout's code on the real data, so opening it while editing runs
+half-finished code there. Use `scripts/zenith-app.sh app --test` meanwhile.
 
 ## 5. Open questions
-- SPECTER2 vs bge only: decide with ≥ 1 month of tier votes (`psort evaluate --models bge`). So far: level once
+- SPECTER2 vs bge only: decide with ≥ 1 month of tier votes (`zenith-papers evaluate --models bge`). So far: level once
   trained, SPECTER2 clearly better at cold start (§2.4); so perhaps SPECTER2 for new users and an offer to
   switch it off after a few weeks.
 - int8 models: half the download (220 MB for both) and ~2× faster embedding (a day's list ~20 s instead of

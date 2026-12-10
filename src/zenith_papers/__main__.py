@@ -1,6 +1,6 @@
-"""Command line: psort [--data-dir DIR] [<command> ...]
+"""Command line: zenith-papers [--data-dir DIR] [<command> ...]
 
-  (no command), app           open Psort in its own window
+  (no command), app           open Zenith in its own window
   app --test [--reset-test]   the same, on a copy of the data (nothing reaches the real database)
   app --selftest, --selftest  check the installation (window, pages, libraries) on an empty data folder
 
@@ -13,11 +13,11 @@
   train                       train the ranking model on your votes (also automatic in the UI)
   evaluate [--drop ...]       cross-validated comparison: learned model vs library similarity
   stats                       database summary
-  export [FILE] [--no-embeddings]   back up everything into one .psort file (to move to another computer)
-  restore FILE                replace all data with a .psort backup or a psort.sqlite database
+  export [FILE] [--no-embeddings]   back up everything into one .zenith file (to move to another computer)
+  restore FILE                replace all data with a .zenith backup or a zenith.sqlite database
                               (the current data is saved first)
 
-The data folder: --data-dir, else $PSORT_DATA_DIR, else the per-user folder (see paths.py).
+The data folder: --data-dir, else $ZENITH_DATA_DIR, else the per-user folder (see paths.py).
 """
 import argparse
 import os
@@ -36,7 +36,7 @@ def _progress(done, total):
 
 def _selftest_file():
     import tempfile
-    return Path(tempfile.gettempdir()) / "psort-selftest.txt"
+    return Path(tempfile.gettempdir()) / "zenith-selftest.txt"
 
 
 def cmd_fetch(con, cfg, a):
@@ -80,7 +80,7 @@ def cmd_export(con, cfg, a):
 def cmd_restore(con, cfg, a):
     from . import backup, learn
     m = backup.read_manifest(a.file)
-    print(f"backup of {m['created']} (Psort {m['app_version']}): " +
+    print(f"backup of {m['created']} (Zenith {m['app_version']}): " +
           ", ".join(f"{v} {k}" for k, v in m["counts"].items()))
     if not a.yes and input("Replace ALL current data with it? The current data is saved first. [y/N] ").lower() != "y":
         sys.exit("nothing changed")
@@ -131,10 +131,10 @@ def cmd_app(con, cfg, a):
     from . import app
     if a.selftest:                                      # an empty data folder of its own
         import tempfile
-        cfg["data"]["dir"] = tempfile.mkdtemp(prefix="psort-selftest-")
+        cfg["data"]["dir"] = tempfile.mkdtemp(prefix="zenith-selftest-")
     elif a.test:
         cfg["data"]["dir"] = str(_sandbox(cfg, a.reset_test))
-        os.environ["PSORT_TEST"] = "1"
+        os.environ["ZENITH_TEST"] = "1"
     os.environ[paths.ENV] = cfg["data"]["dir"]          # the server (imported by app) reads it
     ok = app.run(debug=a.debug, selftest_mode=a.selftest)
     sys.stdout.flush()
@@ -183,22 +183,26 @@ def cmd_stats(con, cfg, a):
 
 
 def main(argv=None):
-    if "--selftest" in (sys.argv[1:] if argv is None else argv):   # keep everything it prints, on every OS
+    args = sys.argv[1:] if argv is None else argv
+    selftest = "--selftest" in args
+    on_default = not os.environ.get(paths.ENV) and not any(x.startswith("--data-dir") for x in args)
+    moved = paths.adopt_psort_folder() if on_default and not selftest else None   # before anything creates Zenith's
+    if selftest:   # keep everything it prints, on every OS
         import tempfile
-        sys.stdout = sys.stderr = open(Path(tempfile.gettempdir()) / "psort-selftest.log", "w",
+        sys.stdout = sys.stderr = open(Path(tempfile.gettempdir()) / "zenith-selftest.log", "w",
                                        encoding="utf-8", buffering=1)
-        print(f"psort {sys.argv!r} python {sys.version} executable {sys.executable}")
+        print(f"zenith-papers {sys.argv!r} python {sys.version} executable {sys.executable}")
         import faulthandler
         faulthandler.enable(sys.stderr)                 # a crash in native code still leaves a trace
     elif sys.stdout is None:          # no console (the Windows app): messages and errors go to a log file
         log = Path(os.environ.get(paths.ENV) or paths.default_data_dir())
         log.mkdir(parents=True, exist_ok=True)
-        sys.stdout = sys.stderr = open(log / "psort.log", "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = open(log / "zenith.log", "a", encoding="utf-8", buffering=1)
     fetch.use_system_certificates()
-    ap = argparse.ArgumentParser(prog="psort")
+    ap = argparse.ArgumentParser(prog="zenith-papers")
     ap.add_argument("--data-dir", help=f"data folder (default: ${paths.ENV} or {paths.default_data_dir()})")
     sub = ap.add_subparsers(dest="cmd")
-    w = sub.add_parser("app", help="open Psort in its own window (the default)")
+    w = sub.add_parser("app", help="open Zenith in its own window (the default)")
     w.add_argument("--debug", action="store_true", help="allow the web inspector (right-click → Inspect)")
     w.add_argument("--test", action="store_true",
                    help="work on a copy of the data; nothing is recorded in the real database")
@@ -222,10 +226,10 @@ def main(argv=None):
     ev.add_argument("--models", nargs="+", choices=["specter2", "bge"],
                     help="embedding models to use (default: as in the settings)")
     sub.add_parser("stats", help="a summary of the database")
-    x = sub.add_parser("export", help="back up all your data into one .psort file")
-    x.add_argument("file", nargs="?", help="default: psort-backup-<date>.psort")
+    x = sub.add_parser("export", help="back up all your data into one .zenith file")
+    x.add_argument("file", nargs="?", help="default: zenith-backup-<date>.zenith")
     x.add_argument("--no-embeddings", action="store_true", help="smaller file; embeddings are recomputed later")
-    r = sub.add_parser("restore", help="replace all your data with a .psort backup or a psort.sqlite")
+    r = sub.add_parser("restore", help="replace all your data with a .zenith backup or a zenith.sqlite")
     r.add_argument("file")
     r.add_argument("--yes", action="store_true", help="don't ask for confirmation")
     ap.add_argument("--selftest", action="store_true", help="same as `app --selftest` (for the installers)")
@@ -235,6 +239,10 @@ def main(argv=None):
 
     if a.data_dir:
         os.environ[paths.ENV] = str(Path(a.data_dir).expanduser().resolve())
+    if moved:
+        print(f"moved Psort's data folder {moved} to {paths.default_data_dir()}")
+    if not selftest:
+        paths.adopt_psort_files(paths.data_dir())
     # the app opens its own connections (to the sandbox copy with --test): never open the real database
     # here, or a schema migration would run on it even in test mode.
     con = None if a.cmd == "app" else db.connect(paths.db_path())

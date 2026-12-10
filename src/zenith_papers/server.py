@@ -1,6 +1,6 @@
 """FastAPI backend: JSON API + static UI (web/).
 
-The data folder comes from paths.data_dir() (PSORT_DATA_DIR, set by `psort app`); the user's settings are
+The data folder comes from paths.data_dir() (ZENITH_DATA_DIR, set by `zenith-papers app`); the user's settings are
 read from the database when the server starts and after each change.
 """
 import json
@@ -28,7 +28,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="Psort", lifespan=lifespan)
+app = FastAPI(title="Zenith", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -140,7 +140,7 @@ def options():
 
 @app.get("/api/update")
 def update():
-    """A newer Psort on GitHub Releases, if any (checked at most once a day; never in test mode)."""
+    """A newer Zenith on GitHub Releases, if any (checked at most once a day; never in test mode)."""
     if not CFG["app"]["check_updates"] or CFG["test_mode"]:
         return {"current": __version__, "newer": None}
     return {"current": __version__, "newer": updates.newer_release(__version__)}
@@ -714,7 +714,7 @@ def running_jobs():
 def job_status(job_id: int):
     job = jobs.get(job_id)
     if job is None:
-        raise HTTPException(404, "no such job (Psort was restarted?)")
+        raise HTTPException(404, "no such job (Zenith was restarted?)")
     return job.as_dict()
 
 
@@ -747,10 +747,10 @@ def make_backup(embeddings: bool = True):
 
 @app.post("/api/restore")
 async def restore_backup(request: Request):
-    """Body: a .psort backup file. Replaces all data (the current database is saved first)."""
+    """Body: a .zenith backup file. Replaces all data (the current database is saved first)."""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "upload.psort"
+        path = Path(tmp) / "upload.zenith"
         path.write_bytes(await request.body())
         try:
             manifest = backup.restore(path, CFG["data"]["db"], MODEL_FILE)
@@ -768,7 +768,7 @@ def export_reading(archived: bool | None = None):
     ids = [r[0] for r in c.execute(f"SELECT paper_id FROM opens WHERE undone_at IS NULL{cond} "
                                    f"GROUP BY paper_id ORDER BY MIN(created_at)")]
     return Response(bibfiles.to_bibtex([db.get_paper(c, pid) for pid in ids]), media_type="text/x-bibtex",
-                    headers={"Content-Disposition": 'attachment; filename="psort-reading-list.bib"'})
+                    headers={"Content-Disposition": 'attachment; filename="zenith-reading-list.bib"'})
 
 
 TIER_NAME = {1: "not for me", 2: "neutral", 3: "interesting", learn.STAR: "to read"}
@@ -793,7 +793,7 @@ def export_ratings():
         w.writerow([r["paper_id"], tier, TIER_NAME[tier], r["created_at"], r["list_id"], r["position"],
                     int(r["paper_id"] in excluded), p["title"], "; ".join(p["authors"]), url])
     return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="psort-ratings.csv"'})
+                    headers={"Content-Disposition": 'attachment; filename="zenith-ratings.csv"'})
 
 
 # ---------------------------------------------------------------- static

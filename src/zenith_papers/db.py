@@ -190,7 +190,7 @@ def _columns(con, table):
 def _migrate(con, path, version):
     """Bring an older database up to SCHEMA_VERSION (PRAGMA user_version). A copy is saved first."""
     if version > SCHEMA_VERSION:
-        raise RuntimeError(f"{path} was written by a newer Psort (schema {version}); please update Psort")
+        raise RuntimeError(f"{path} was written by a newer Zenith (schema {version}); please update Zenith")
     if version == SCHEMA_VERSION:
         return
     if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'votes'").fetchone():

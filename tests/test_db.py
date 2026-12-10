@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from psort import db, imports
+from zenith_papers import db, imports
 
 
 def test_upsert_keeps_existing_values(con):
@@ -124,7 +124,7 @@ def test_newer_database_is_refused(tmp_path):
     con = sqlite3.connect(path)
     con.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION + 1}")
     con.close()
-    with pytest.raises(RuntimeError, match="newer Psort"):
+    with pytest.raises(RuntimeError, match="newer Zenith"):
         db.connect(path)
 
 
@@ -159,7 +159,7 @@ def test_load_zotero_idempotent(con, tmp_path):
 
 
 def test_import_run_completes_from_arxiv(con, tmp_path, monkeypatch):
-    from psort import fetch
+    from zenith_papers import fetch
     items = [ITEM | {"arxiv_id": "2001.00001", "doi": ""}, ITEM | {"arxiv_id": "2001.00002", "doi": "",
                                                                   "title": "Other"}]
     (tmp_path / "zotero_library.jsonl").write_text("\n".join(json.dumps(i) for i in items) + "\n")

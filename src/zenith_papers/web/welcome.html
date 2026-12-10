@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Welcome to Psort</title>
+<title>Welcome to Zenith</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
@@ -11,20 +11,20 @@
 </head>
 <body>
 <div class="reading welcome">
-  <h2>Welcome to Psort</h2>
-  <p>Psort sorts each day's new arXiv papers by how likely you are to want to read them, and shows them to you
-    one at a time. You rate each paper with one key, and Psort learns from your ratings. A few choices first;
+  <h2>Welcome to Zenith</h2>
+  <p>Zenith sorts each day's new arXiv papers by how likely you are to want to read them, and shows them to you
+    one at a time. You rate each paper with one key, and Zenith learns from your ratings. A few choices first;
     all of them can be changed later. <a href="#" id="skip">Skip this</a></p>
 
   <div class="step">
     <h3><span class="n">1</span>Your fields</h3>
-    <p class="hint">Psort lists the new papers in these arXiv categories, including papers cross-listed to them.</p>
+    <p class="hint">Zenith lists the new papers in these arXiv categories, including papers cross-listed to them.</p>
     <div id="categories"></div>
   </div>
 
   <div class="step">
     <h3><span class="n">2</span>Your library <span class="muted">(recommended)</span></h3>
-    <p class="hint">Papers you have saved elsewhere tell Psort what you read: before you have rated anything, new
+    <p class="hint">Papers you have saved elsewhere tell Zenith what you read: before you have rated anything, new
       papers are ranked by how much they resemble your library and whether they share its authors. Export your
       library from Zotero, Mendeley, JabRef, BibDesk, Paperpile, ADS… as BibTeX (.bib) or RIS (.ris). You can add
       several files.</p>
@@ -44,7 +44,7 @@
 
   <div class="step">
     <h3><span class="n">4</span>Language models</h3>
-    <p class="hint">Psort compares papers with language models that run on your computer. They are downloaded
+    <p class="hint">Zenith compares papers with language models that run on your computer. They are downloaded
       once, now: about 440 MB, or 220 MB without SPECTER2. SPECTER2 makes the first rankings clearly better; you
       can switch it off later in Settings.</p>
     <div class="actions"><label><input type="checkbox" id="specter2" checked> use SPECTER2 (recommended)</label></div>
@@ -52,7 +52,7 @@
 
   <div class="step">
     <h3><span class="n">5</span>Your first list</h3>
-    <p class="hint">The first time takes a few minutes: Psort downloads the language models and reads every paper
+    <p class="hint">The first time takes a few minutes: Zenith downloads the language models and reads every paper
       once (also those of your library). Later lists take under a minute.</p>
     <div class="actions">
       <select id="lastn">
@@ -110,7 +110,7 @@ async function start() {
     const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({keywords: keywords.value()})});
     if (!r.ok) throw new Error(await r.text());
-    localStorage.setItem("psort.welcomed", "1");
+    localStorage.setItem("zenith.welcomed", "1");
     const res = await busy("Preparing your first list…", () => followJob(() => post("/api/jobs/list",
       {last: parseInt(document.getElementById("lastn").value, 10)})));
     if (res.list) {
@@ -137,7 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("start").onclick = start;
   document.getElementById("skip").onclick = (e) => {
     e.preventDefault();
-    localStorage.setItem("psort.welcomed", "1");
+    localStorage.setItem("zenith.welcomed", "1");
     location.href = "/";
   };
 });

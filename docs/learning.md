@@ -1,8 +1,8 @@
-# How Psort learns
+# How Zenith learns
 
 ## Before you rate anything
 
-Psort ranks new papers by:
+Zenith ranks new papers by:
 
 - **similarity to your library**: how close a paper is to the papers in your library that resemble it most;
 - **authors**: whether its authors appear in your library;
@@ -13,7 +13,7 @@ want to read are already in the top tenth of the list.
 
 ## From your ratings
 
-Every time you open a new list and your ratings changed, Psort retrains its model; this takes a few seconds.
+Every time you open a new list and your ratings changed, Zenith retrains its model; this takes a few seconds.
 It learns from **comparisons**: two papers of the same list that you put in different tiers. A paper to read
 above a neutral one, an interesting one above one not for you, and so on. Comparisons involving a paper to
 read weigh the most, so the model works hardest at putting those at the top.
@@ -27,27 +27,27 @@ Papers you did not reach in a list are not used: you might simply have stopped r
 ## Changing interests
 
 Older ratings count less: after two years a rating counts half. A second model forgets faster (half after two
-months), to follow what you are working on now. Psort mixes the two equally. You can change these numbers in
+months), to follow what you are working on now. Zenith mixes the two equally. You can change these numbers in
 [Settings](pages.md#settings).
 
 ## Exploring
 
-If Psort only showed you what it already ranks high, it could never notice papers it ranks too low. So about
+If Zenith only showed you what it already ranks high, it could never notice papers it ranks too low. So about
 every tenth paper is drawn from much lower in the list and marked *exploring*. Your rating of it is the most
 informative one: rate it like any other.
 
 ## The language models
 
-Psort turns each paper's title and abstract into a list of numbers that captures its content, with two
+Zenith turns each paper's title and abstract into a list of numbers that captures its content, with two
 language models:
 
 - **SPECTER2** (Allen Institute for AI) was trained on millions of scientific papers and their citations, to
   place papers close to the papers they cite. It is the better judge of "this paper is like the ones in your
   library".
 - **bge** (Beijing Academy of Artificial Intelligence) is a general-purpose model, good at matching short
-  queries to texts: Psort uses it for search and keywords as well as for ranking.
+  queries to texts: Zenith uses it for search and keywords as well as for ranking.
 
-Both run on your computer's processor; Psort itself never changes them. Once you have rated a few hundred
+Both run on your computer's processor; Zenith itself never changes them. Once you have rated a few hundred
 papers, bge alone ranks about as well as both together, so you can switch SPECTER2 off in
 [Settings](pages.md#settings): half the download, twice as fast.
 

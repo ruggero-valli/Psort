@@ -40,11 +40,11 @@ jobs:
           ls -l dist
       - name: Install and self-test
         run: |
-          hdiutil attach dist/*.dmg -mountpoint /Volumes/Psort
-          /Volumes/Psort/Psort.app/Contents/MacOS/Psort --selftest
+          hdiutil attach dist/*.dmg -mountpoint /Volumes/Zenith
+          /Volumes/Zenith/Zenith.app/Contents/MacOS/Zenith --selftest
       - name: Self-test result
         if: always()
-        run: cat "$(python -c 'import tempfile; print(tempfile.gettempdir())')"/psort-selftest.* || true
+        run: cat "$(python -c 'import tempfile; print(tempfile.gettempdir())')"/zenith-selftest.* || true
       - name: Add to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,5 +52,5 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: psort-macOS-${{ matrix.runner }}
+          name: zenith-papers-macOS-${{ matrix.runner }}
           path: dist/*

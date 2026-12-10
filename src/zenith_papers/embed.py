@@ -25,7 +25,7 @@ def active_models(cfg=None):
     return MODELS if use_specter else ("bge",)
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 MAX_TOKENS = 512
-RELEASE = "https://github.com/ruggero-valli/Psort/releases/download/models-1"
+RELEASE = "https://github.com/ruggero-valli/Zenith/releases/download/models-1"
 # {model: {file: (size in bytes, sha256)}}; the files are RELEASE/<model>-<file> (scripts/export_onnx.py)
 MODEL_FILES = {
     "specter2": {

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from psort import db, fetch
+from zenith_papers import db, fetch
 
 ENTRY = """<entry xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
     <id>http://arxiv.org/abs/{id}v2</id>
@@ -35,7 +35,7 @@ RSS = """<rss xmlns:arxiv="http://arxiv.org/schemas/atom"><channel>
 </channel></rss>"""
 
 CFG = {"arxiv": {"categories": ["astro-ph*"], "delay_seconds": 0,
-                 "page_size": 2, "user_agent": "psort-test"}}
+                 "page_size": 2, "user_agent": "zenith-papers-test"}}
 
 
 def entry(pid="2612.02902"):
@@ -85,7 +85,7 @@ def test_get_retries_transient_errors(monkeypatch):
     monkeypatch.setattr(fetch.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
     assert fetch._get("http://x", CFG) == b"ok"
-    assert calls == ["psort-test"] * 3                 # descriptive User-Agent on every request
+    assert calls == ["zenith-papers-test"] * 3                 # descriptive User-Agent on every request
 
     calls.clear()
     monkeypatch.setattr(fetch.urllib.request, "urlopen", lambda req, timeout: (_ for _ in ()).throw(

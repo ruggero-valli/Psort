@@ -1,5 +1,5 @@
 """The update check: which GitHub release counts as newer."""
-from psort import updates
+from zenith_papers import updates
 
 REL = [{"tag_name": "models-1", "html_url": "m"},
        {"tag_name": "v0.2.0", "html_url": "u2", "prerelease": True},

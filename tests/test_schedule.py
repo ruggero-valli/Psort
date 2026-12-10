@@ -1,7 +1,7 @@
 """arXiv announcement schedule."""
 from datetime import date, datetime, timezone
 
-from psort import schedule
+from zenith_papers import schedule
 
 
 def test_listing_dates():

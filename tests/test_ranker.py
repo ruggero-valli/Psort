@@ -1,7 +1,7 @@
 """Cold-start ranking, "why" explanations, search and exploration."""
 import numpy as np
 
-from psort import db, embed, ranker
+from zenith_papers import db, embed, ranker
 from conftest import DIM, fake_query_vec, put_embedding
 
 

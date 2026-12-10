@@ -1,8 +1,8 @@
 """Reading .bib / .ris files and writing BibTeX."""
 import pytest
 
-from psort import bibfiles, db, fetch, imports
-from psort.bibfiles import latex_to_text, person
+from zenith_papers import bibfiles, db, fetch, imports
+from zenith_papers.bibfiles import latex_to_text, person
 
 ADS = r"""
 @string{apj = "The Astrophysical Journal"}

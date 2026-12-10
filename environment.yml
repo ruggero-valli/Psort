@@ -1,4 +1,4 @@
-name: psort
+name: zenith
 channels:
   - conda-forge
 dependencies:
@@ -19,6 +19,6 @@ dependencies:
   - pip
   - pip:
       - pywebview
-      - -e .            # psort itself, from src/
+      - -e .            # zenith-papers itself, from src/
       # Exporting the language models to ONNX (scripts/export_onnx.py, developer only) also needs
       # `pip install -e ".[export]"` (torch, transformers, adapters).

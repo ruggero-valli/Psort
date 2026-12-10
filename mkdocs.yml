@@ -1,12 +1,12 @@
-# The user guide: https://ruggero-valli.github.io/Psort/ (built by .github/workflows/docs.yml)
+# The user guide: https://ruggero-valli.github.io/Zenith/ (built by .github/workflows/docs.yml)
 #   pip install mkdocs-material && mkdocs serve     preview at http://127.0.0.1:8000
-site_name: Psort user guide
-site_url: https://ruggero-valli.github.io/Psort/
-site_description: Psort sorts each day's new arXiv papers by how likely you are to want to read them.
-repo_url: https://github.com/ruggero-valli/Psort
-repo_name: ruggero-valli/Psort
+site_name: Zenith user guide
+site_url: https://ruggero-valli.github.io/Zenith/
+site_description: Zenith sorts each day's new arXiv papers by how likely you are to want to read them.
+repo_url: https://github.com/ruggero-valli/Zenith
+repo_name: ruggero-valli/Zenith
 edit_uri: ""
-copyright: Psort is free software under the MIT license.
+copyright: Zenith is free software under the MIT license.
 
 theme:
   name: material
@@ -45,7 +45,7 @@ nav:
   - First start: first-start.md
   - Every day: daily.md
   - The other pages: pages.md
-  - How Psort learns: learning.md
+  - How Zenith learns: learning.md
   - Your data and privacy: data.md
   - Questions and problems: faq.md
   - Command line: command-line.md

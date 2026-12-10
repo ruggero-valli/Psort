@@ -2,7 +2,7 @@
 import threading
 import time
 
-from psort import jobs
+from zenith_papers import jobs
 
 
 def follow(client, r, timeout=20):
@@ -34,7 +34,7 @@ def test_job_errors_are_messages(client):
 
 
 def test_train_and_import_jobs(client, monkeypatch):
-    from psort import fetch, server
+    from zenith_papers import fetch, server
     L = follow(client, client.post("/api/jobs/list", json={"date_from": "2026-11-02", "date_to": "2026-11-06"}))["result"]
     for it, v in zip(L["items"][:6], (4, 3, 1, 1, 2, 1)):
         client.post("/api/vote", json={"list_id": L["list"]["id"], "paper_id": it["id"], "vote": v,
@@ -68,7 +68,7 @@ def test_progress_is_reported_while_running():
 
 
 def test_running_jobs_are_listed_and_a_second_list_follows_the_first(client, monkeypatch):
-    from psort import server
+    from zenith_papers import server
     release, calls = threading.Event(), []
 
     def slow(req, progress):

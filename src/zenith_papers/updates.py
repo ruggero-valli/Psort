@@ -1,4 +1,4 @@
-"""Is there a newer Psort? Asks GitHub for the repository's releases (tags vX.Y.Z), at most once a day.
+"""Is there a newer Zenith? Asks GitHub for the repository's releases (tags vX.Y.Z), at most once a day.
 
 Only the version number is sent and received; a failure (offline, rate limit) is silent.
 """
@@ -8,8 +8,8 @@ import threading
 import time
 import urllib.request
 
-RELEASES = "https://api.github.com/repos/ruggero-valli/Psort/releases?per_page=30"
-PAGE = "https://github.com/ruggero-valli/Psort/releases/latest"
+RELEASES = "https://api.github.com/repos/ruggero-valli/Zenith/releases?per_page=30"
+PAGE = "https://github.com/ruggero-valli/Zenith/releases/latest"
 DAY = 24 * 3600
 
 _lock = threading.Lock()
@@ -42,7 +42,7 @@ def _releases(timeout=5):
         if _cache["at"] is None or time.monotonic() - _cache["at"] > DAY:
             try:
                 req = urllib.request.Request(RELEASES, headers={"Accept": "application/vnd.github+json",
-                                                                "User-Agent": "psort-update-check"})
+                                                                "User-Agent": "zenith-update-check"})
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     _cache["releases"] = json.load(r)
             except Exception:

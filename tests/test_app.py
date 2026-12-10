@@ -1,10 +1,10 @@
-"""The app window's bridge (psort.app.Api), with a stand-in for pywebview: no window is opened."""
+"""The app window's bridge (zenith_papers.app.Api), with a stand-in for pywebview: no window is opened."""
 import sys
 import types
 
 import pytest
 
-from psort import app
+from zenith_papers import app
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def api(client, monkeypatch):
             self.url = url
 
         def __enter__(self):
-            r = client.get(self.url.removeprefix("http://psort"))
+            r = client.get(self.url.removeprefix("http://zenith-papers"))
             if r.status_code >= 400:
                 raise urllib.error.HTTPError(self.url, r.status_code, "error", r.headers, io.BytesIO(r.content))
             body = io.BytesIO(r.content)
@@ -45,7 +45,7 @@ def api(client, monkeypatch):
             return False
 
     monkeypatch.setattr(app.urllib.request, "urlopen", Response)
-    return app.Api("http://psort")
+    return app.Api("http://zenith-papers")
 
 
 def test_only_web_links_go_to_the_browser(monkeypatch):
@@ -61,7 +61,7 @@ def test_save_asks_where_and_writes_the_file(fake_webview, api, tmp_path):
     fake_webview.answer = str(tmp_path / "ratings.csv")
     r = api.save("/api/export/ratings.csv")
     assert r == {"path": str(tmp_path / "ratings.csv")}
-    assert fake_webview.dialogs == [("save", "psort-ratings.csv")]     # the server's file name is suggested
+    assert fake_webview.dialogs == [("save", "zenith-ratings.csv")]     # the server's file name is suggested
     assert (tmp_path / "ratings.csv").read_text().startswith("paper_id,tier,")
 
 

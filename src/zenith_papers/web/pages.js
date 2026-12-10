@@ -10,7 +10,7 @@ function el(tag, props = {}, ...kids) {
 /** The top bar, laid out like the paper view's: logo (home) on the left, the pages on the right. */
 function nav(here) {
   const b = el("a", {className: "brand", href: "/", title: "Home"});
-  b.innerHTML = LOGO + "Psort";
+  b.innerHTML = LOGO + "Zenith";
   b.querySelector("svg").classList.add("logo");
   const links = el("nav", {className: "toplinks"});
   for (const [href, label] of [["/", "Home"], ["/reading", "Reading list"], ["/history", "History"], ["/stats", "Stats"],
@@ -21,7 +21,7 @@ function nav(here) {
 }
 
 /** The user guide (online), at the section about page `here`. Opens in the browser. */
-const GUIDE = "https://ruggero-valli.github.io/Psort/";
+const GUIDE = "https://ruggero-valli.github.io/Zenith/";
 const GUIDE_SECTION = {"/": "daily/", "/reading": "pages/#reading-list", "/history": "pages/#history",
                        "/stats": "pages/#stats", "/training": "pages/#training-data",
                        "/settings": "pages/#settings", "/welcome": "first-start/"};
@@ -159,7 +159,7 @@ function keywordList(current, onchange = () => {}) {
 }
 
 /**
- * Psort's own question box (the browser's confirm() is titled with the page's address). Resolves true for
+ * Zenith's own question box (the browser's confirm() is titled with the page's address). Resolves true for
  * `ok`, false for `cancel` or Escape; with cancel: null it only informs (see tell).
  */
 function ask(message, {ok = "OK", cancel = "Cancel", danger = false} = {}) {
@@ -180,7 +180,7 @@ function ask(message, {ok = "OK", cancel = "Cancel", danger = false} = {}) {
   });
 }
 
-/** A message to acknowledge, in Psort's own box (instead of alert()). */
+/** A message to acknowledge, in Zenith's own box (instead of alert()). */
 const tell = (message) => ask(message, {cancel: null});
 
 function paperUrl(p) {

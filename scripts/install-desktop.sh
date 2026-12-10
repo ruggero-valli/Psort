@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Install "Psort App" (this checkout, in the psort conda env, on the per-user data folder) in the
+# Install "Zenith App" (this checkout, in the zenith conda env, on the per-user data folder) in the
 # applications menu, and on the Desktop with --desktop.
 #   install-desktop.sh [--desktop]
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPS="$HOME/.local/share/applications"
-NAME=psort-app
+NAME=zenith-app
 DESK_COPY=
 for arg in "$@"; do
     case "$arg" in

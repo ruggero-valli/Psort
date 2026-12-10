@@ -11,7 +11,7 @@ from datetime import date
 import numpy as np
 import pytest
 
-from psort import db, embed, ranker
+from zenith_papers import db, embed, ranker
 
 DIM = 768
 LISTINGS = [date(2026, 11, d) for d in (2, 3, 4, 5, 6)]
@@ -79,8 +79,9 @@ def build_world(con, seed=0):
 @pytest.fixture(autouse=True)
 def own_data_dir(tmp_path, monkeypatch):
     """No test may touch the user's data folder."""
-    monkeypatch.setenv("PSORT_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.delenv("PSORT_TEST", raising=False)
+    monkeypatch.setenv("ZENITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))    # the default folders (and Psort's) too
+    monkeypatch.delenv("ZENITH_TEST", raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -112,7 +113,7 @@ def client(world, tmp_path, monkeypatch):
     """FastAPI test client on the synthetic database; arXiv fetching is switched off."""
     from fastapi.testclient import TestClient
 
-    from psort import fetch, server
+    from zenith_papers import fetch, server
     cfg = {**server.CFG, "data": {"dir": str(tmp_path), "db": str(tmp_path / "t.sqlite")}, "test_mode": False,
            "ranking": {"explore_every": 10}}
     monkeypatch.setattr(server, "CFG", cfg)

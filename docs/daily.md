@@ -5,11 +5,11 @@
 The start screen asks **Which papers?**
 
 - **Last day**, **Last 2 days** … **Last 7 days**: the latest arXiv announcements. The menu shows the dates
-  and how many papers Psort already has for them. An announcement comes out every weekday evening (US Eastern
+  and how many papers Zenith already has for them. An announcement comes out every weekday evening (US Eastern
   time) and holds one to three days of submissions.
 - **or listings from … to …**: any range of announcement dates, for example to catch up after a holiday.
 
-Press **Go**. Psort fetches from arXiv what it does not have yet, ranks the papers, and shows the first one.
+Press **Go**. Zenith fetches from arXiv what it does not have yet, ranks the papers, and shows the first one.
 Papers you have already rated are left out; tick **include papers I have already rated** to see them again.
 
 **Resume last list** brings back the list you were reading, at the paper where you stopped.
@@ -50,7 +50,7 @@ Under the title, a short line can say why the paper ranks where it does: a keywo
 who appears often in your library.
 
 About one paper in ten is marked **exploring**. It was drawn at random from much lower in the ranking, so that
-your ratings also cover papers Psort currently ranks low; otherwise it could never find out that it is wrong
+your ratings also cover papers Zenith currently ranks low; otherwise it could never find out that it is wrong
 about them. Rate it like any other.
 
 ## Search the list
@@ -61,5 +61,5 @@ exact words). Under the title, the "why" line says which. **×** cancels the sea
 
 ## The end of the list
 
-After the last paper, Psort says how many papers you rated. **Home** goes back to the start screen. Your ratings
+After the last paper, Zenith says how many papers you rated. **Home** goes back to the start screen. Your ratings
 are saved as you go; there is nothing to save or close.

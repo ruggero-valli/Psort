@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from conftest import DIM
-from psort import embed, learn, server
+from zenith_papers import embed, learn, server
 
 WEEK = {"date_from": "2026-11-02", "date_to": "2026-11-06"}
 
@@ -54,7 +54,7 @@ def test_new_list_errors(client):
 
 def test_new_list_stops_when_arxiv_fails(client, monkeypatch):
     """No list of the few papers already known: the fetch failure is the answer."""
-    from psort import fetch
+    from zenith_papers import fetch
 
     def offline(*args, **kw):
         raise OSError("no network")
@@ -274,7 +274,7 @@ def test_delete_list(client):
 
 
 def test_import_bibliography_upload(client, monkeypatch):
-    from psort import fetch
+    from zenith_papers import fetch
     monkeypatch.setattr(fetch, "fetch_ids", lambda con, cfg, ids, progress=None: set())
     bib = "@article{a, title={Tidal locking}, author={Doe, Jane}, eprint={2301.00001}, year=2023}"
     r = client.post("/api/imports?name=mine.bib", content=bib.encode())
@@ -298,7 +298,7 @@ def test_backup_download_and_restore(client):
     L = new_list(client)
     star(client, L, client.world.interesting[0])
     r = client.get("/api/backup?embeddings=false")
-    assert r.status_code == 200 and r.headers["content-disposition"].startswith('attachment; filename="psort-backup-')
+    assert r.status_code == 200 and r.headers["content-disposition"].startswith('attachment; filename="zenith-backup-')
     data = r.content
     rate(client, L, client.world.boring[0], 1)                 # after the backup
     assert client.post("/api/restore", content=b"junk").status_code == 400
@@ -317,7 +317,7 @@ def test_readable_exports(client):
     rate(client, L, w.boring[0], 1)
     bib = client.get("/api/export/reading.bib")
     assert bib.headers["content-type"].startswith("text/x-bibtex")
-    from psort import bibfiles
+    from zenith_papers import bibfiles
     (entry,) = bibfiles.read_bibtex(bib.text)
     assert entry["arxiv_id"] == w.interesting[0] and entry["authors"] == ["Selma E. de Mink", "Author 0"]
     client.post("/api/reading/archive", json={"paper_ids": [w.interesting[0]]})
@@ -360,7 +360,7 @@ def test_lists_hold_only_the_chosen_categories(client):
 
 
 def test_update_check(client, monkeypatch):
-    from psort import updates
+    from zenith_papers import updates
     monkeypatch.setattr(updates, "newer_release", lambda current: {"version": "9.0.0", "url": "u"})
     assert client.get("/api/update").json()["newer"] == {"version": "9.0.0", "url": "u"}
     client.put("/api/settings", json={"app": {"check_updates": False}})

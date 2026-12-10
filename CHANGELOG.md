@@ -3,16 +3,24 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
-## [Unreleased] — 0.1.4.dev0
+## [Unreleased] — 0.2.0.dev0
+
+### Changed
+- **Psort is now Zenith.** The app is called Zenith; its command and Linux package are `zenith-papers`
+  (`zenith` alone is a system monitor's), the Flatpak is `com.ruggerovalli.zenith-papers`, and the repository
+  and user guide moved to `ruggero-valli/Zenith`. The data folder is `~/.local/share/zenith-papers` on Linux,
+  `~/Library/Application Support/Zenith` on macOS, `%LOCALAPPDATA%\Zenith` on Windows; backups are `.zenith`
+  files. On its first start, Zenith moves Psort's data folder to its own and renames `psort.sqlite` to
+  `zenith.sqlite`; backups made by Psort (`.psort`) can still be restored. Uninstall Psort itself as usual.
 
 ### Added
 - User guide: **Command line** (every command and option) and **For developers** (running from the
   repository, tests, the language models, installers).
-- `psort app --test` (and `--reset-test`): the window on a copy of the data.
+- `zenith-papers app --test` (and `--reset-test`): the window on a copy of the data.
 
 ### Removed
 - Psort in the browser: `psort serve`, `run.sh` and the browser launcher (`install-desktop.sh --browser`). The
-  window is the only way to run Psort; its `--test` replaces `serve --test`.
+  window is the only way to run the app; its `--test` replaces `serve --test`.
 
 ## [0.1.3] — 2026-12-10
 

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
-from psort import authors, db, learn
+from zenith_papers import authors, db, learn
 
 
 def make_list(con, ids, kind="daily"):
@@ -205,7 +205,7 @@ def test_model_is_current_until_labels_or_settings_change(world, tmp_path):
 
 def test_bge_only(world, tmp_path):
     """embedding.specter2 = false: the features and the cold start use bge alone; switching retrains."""
-    from psort import embed, ranker
+    from zenith_papers import embed, ranker
     assert embed.active_models({"embedding": {"specter2": False}}) == ("bge",)
     assert embed.active_models({}) == ("specter2", "bge")
     world.con.execute("DELETE FROM embeddings WHERE model = 'specter2'")     # never computed in this mode

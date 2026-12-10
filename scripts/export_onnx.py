@@ -4,12 +4,12 @@
 
 Writes OUT_DIR/<model>/model.onnx (input_ids, attention_mask -> the CLS vector, 768-d) and tokenizer.json:
   specter2: allenai/specter2_base with the "proximity" adapter active (the adapter is part of the graph)
-  bge:      BAAI/bge-base-en-v1.5 (Psort L2-normalises the vector itself)
+  bge:      BAAI/bge-base-en-v1.5 (Zenith L2-normalises the vector itself)
 The weights are stored as float16 and cast to float32 when the model is loaded (ONNX Runtime folds the
 casts): half the download (~220 MB per model), computation in float32, the same embeddings as the
 original models (cosine 1.00000 to the torch ones on 300 papers). int8 quantization was tried and rejected:
-slightly worse on every `psort evaluate` metric (PLAN.md §9.9).
-Psort itself runs them with onnxruntime + tokenizers (psort/embed.py), without torch.
+slightly worse on every `zenith-papers evaluate` metric (PLAN.md §9.9).
+Zenith itself runs them with onnxruntime + tokenizers (src/zenith_papers/embed.py), without torch.
 Then: upload OUT_DIR/<model>/<file> as <model>-<file> to the GitHub release and update embed.MODEL_FILES
 (sizes and SHA-256 are printed).
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from psort import embed  # noqa: E402
+from zenith_papers import embed  # noqa: E402
 
 BGE_NAME = "BAAI/bge-base-en-v1.5"
 SPECTER_BASE = "allenai/specter2_base"

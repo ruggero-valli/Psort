@@ -1,6 +1,6 @@
 # The other pages
 
-The links on the right of the top bar open the other pages; **Psort** on the left goes back to the start
+The links on the right of the top bar open the other pages; **Zenith** on the left goes back to the start
 screen, and **?** opens this guide.
 
 ## Reading list
@@ -25,7 +25,7 @@ you can:
 ## Stats
 
 Is the ranking getting better? This page shows where the papers of each tier ended up in each list you rated:
-if Psort works, the papers to read sit near the top and the "not for me" ones near the bottom.
+if Zenith works, the papers to read sit near the top and the "not for me" ones near the bottom.
 
 - **The tiles** at the top: the ranking accuracy of your latest lists (and of your first), your ratings, your
   library, and the time you spent sorting (each paper counts at most two minutes).
@@ -55,7 +55,7 @@ What the ranking learns from, and your data.
 - **Your library**: **Add a bibliography** (`.bib`, `.ris`; see [First start](first-start.md#2-your-library-recommended)),
   switch an import off, or remove it.
 - **Your keywords**: one per box (a comma or Enter starts the next); **Save keywords**.
-- **Your data**: **Download backup** (one `.psort` file with everything), **Restore from a backup**, the
+- **Your data**: **Download backup** (one `.zenith` file with everything), **Restore from a backup**, the
   reading list as BibTeX, all ratings as CSV. See [Your data](data.md).
 
 ## Settings
@@ -63,17 +63,17 @@ What the ranking learns from, and your data.
 Saved as soon as you change them; they travel with your backups.
 
 - **arXiv categories**: as on the [welcome page](first-start.md#1-your-fields). Applies from the next list.
-- **Language models**: use SPECTER2 as well as bge (see [How Psort learns](learning.md#the-language-models)).
+- **Language models**: use SPECTER2 as well as bge (see [How Zenith learns](learning.md#the-language-models)).
 - **Ranking and learning**:
     - *Explore every … papers*: how often an [exploring](daily.md#why-is-this-paper-here) paper appears (0 =
       never).
-    - *Long memory* and *Short memory*: after how many days a rating counts half, in the two models Psort mixes
+    - *Long memory* and *Short memory*: after how many days a rating counts half, in the two models Zenith mixes
       ([details](learning.md#changing-interests)); *Share of the short memory*: how much the second one
       counts.
     - *Regularisation C*: smaller makes the model smoother, less swayed by single ratings.
 
     **Restore the defaults** undoes your changes. The model is retrained with the new values at the next
     list.
-- **Updates**: whether Psort tells you about new versions (it asks GitHub at most once a day for the latest
+- **Updates**: whether Zenith tells you about new versions (it asks GitHub at most once a day for the latest
   version number; nothing else is sent).
 - **Where your data is**: the folder of your data and of the language models.

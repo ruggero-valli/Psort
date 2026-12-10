@@ -44,7 +44,7 @@ What the ranking learns from, and your data.
   be undone; switching off can).
 - **Your library**: **Add a bibliography** (`.bib`, `.ris`; see [First start](first-start.md#2-your-library-recommended)),
   switch an import off, or remove it.
-- **Your keywords**: one per line; **Save keywords**.
+- **Your keywords**: one per box (a comma or Enter starts the next); **Save keywords**.
 - **Your data**: **Download backup** (one `.psort` file with everything), **Restore from a backup**, the
   reading list as BibTeX, all ratings as CSV. See [Your data](data.md).
 

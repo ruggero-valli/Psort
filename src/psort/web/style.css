@@ -183,8 +183,15 @@ option { color: var(--fg); background: var(--bg); }
 .reading table.batches th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .reading table.batches td.num { text-align: right; }
 .reading table.batches tr.off td:not(:first-child) { opacity: .45; }
-.reading textarea#keywords { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px;
-  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+.keywords { display: flex; flex-direction: column; gap: 6px; max-width: 32em; }
+.keywords .kw { display: flex; gap: 6px; align-items: center; }
+.keywords input { flex: 1; font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); color: var(--fg); }
+.keywords .kw:last-child input { border-style: dashed; }
+.keywords .kw.empty .del { visibility: hidden; }
+.keywords .del { border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px;
+  cursor: pointer; }
+.keywords .del:hover { color: var(--fg); }
 .reading .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font-size: 15px; }
 .reading .card.stale { border-color: #e0a800; }
 .reading .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; font-size: 14px; }
@@ -235,8 +242,6 @@ option { color: var(--fg); background: var(--bg); }
 .welcome .step h3 { margin: 0 0 6px; font-size: 18px; }
 .welcome .step h3 .n { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center;
                        border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; margin-right: 8px; }
-.welcome textarea { width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line);
-                    border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
 .welcome select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
                   background: var(--chip); }
 .welcome button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 16px; padding: 8px 18px; }

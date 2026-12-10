@@ -34,10 +34,10 @@
   <table class="batches" id="imports"></table>
 
   <h3 class="section">Your keywords</h3>
-  <p class="hint">Words or short phrases for what you want to read about, one per line (e.g. <i>common envelope</i>,
+  <p class="hint">Words or short phrases for what you want to read about, one per box (e.g. <i>common envelope</i>,
     <i>neutron stars</i>, <i>gravitational-wave sources</i>). They
     shape the ranking until you have rated some papers.</p>
-  <textarea id="keywords" rows="8" spellcheck="false" aria-label="keywords, one per line"></textarea>
+  <div id="keywords"></div>
   <div class="actions">
     <button id="savekw" disabled>Save keywords</button>
     <span class="hint" id="kwstatus"></span>
@@ -158,23 +158,21 @@ function renderBackup(b) {
 }
 
 let savedKeywords = "";
+const keywords = keywordList([], () => {
+  document.getElementById("savekw").disabled = JSON.stringify(keywords.value()) === savedKeywords;
+  document.getElementById("kwstatus").textContent = "";
+});
+document.getElementById("keywords").replaceWith(keywords.node);
 
 function renderKeywords(list) {
-  const box = document.getElementById("keywords");
-  savedKeywords = list.join("\n");
-  box.value = savedKeywords;
+  savedKeywords = JSON.stringify(list);
+  keywords.set(list);
   document.getElementById("savekw").disabled = true;
 }
 
-document.getElementById("keywords").addEventListener("input", (e) => {
-  document.getElementById("savekw").disabled = e.target.value.trim() === savedKeywords;
-  document.getElementById("kwstatus").textContent = "";
-});
-
 document.getElementById("savekw").onclick = async () => {
-  const lines = document.getElementById("keywords").value.split("\n");
   const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
-                                          body: JSON.stringify({keywords: lines})});
+                                          body: JSON.stringify({keywords: keywords.value()})});
   if (!r.ok) { alert(await r.text()); return; }
   const kws = (await r.json()).keywords;
   renderKeywords(kws);

@@ -31,7 +31,7 @@ reference library); each one can be switched off or removed later.
 
 ## 3. Your keywords (optional)
 
-Words or short phrases for what you want to read about, one per line: *common envelope*, *neutron stars*,
+Words or short phrases for what you want to read about, one per box (a comma or Enter starts the next one): *common envelope*, *neutron stars*,
 *gravitational-wave sources*. They help rank papers until you have rated some, and Psort shows the keyword a
 paper matches under its title.
 

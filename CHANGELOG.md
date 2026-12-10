@@ -16,6 +16,8 @@ the data format may still change (the database is migrated automatically, after 
 - While Psort waits for arXiv, the progress bar moves; bibliography imports show their count of entries
   from the start.
 - A malformed `.bib` entry is skipped and named in the import message; the rest of the file is imported.
+- Keywords are edited one per box, with an empty box for the next one; a comma, semicolon or Enter starts a
+  new keyword, and a pasted list is split into boxes.
 
 ### Fixed
 - macOS and Windows: "CERTIFICATE_VERIFY_FAILED" on every download (arXiv, the language models). Psort now

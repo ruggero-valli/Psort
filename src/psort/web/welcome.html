@@ -36,10 +36,10 @@
 
   <div class="step">
     <h3><span class="n">3</span>Your keywords <span class="muted">(optional)</span></h3>
-    <p class="hint">Words or short phrases for what you want to read about, one per line (e.g. <i>common
+    <p class="hint">Words or short phrases for what you want to read about, one per box (e.g. <i>common
       envelope</i>, <i>neutron stars</i>, <i>gravitational-wave sources</i>). They help until you have rated some
       papers, and show why a paper is in a list.</p>
-    <textarea id="keywords" rows="5" spellcheck="false" aria-label="keywords, one per line"></textarea>
+    <div id="keywords"></div>
   </div>
 
   <div class="step">
@@ -76,6 +76,7 @@ async function upload(url, file) {
 }
 
 const added = [];
+let keywords;
 
 /** ", 2 entries could not be read (key: reason; …)", or "". */
 const unreadable = (r) => r.unreadable?.length
@@ -107,7 +108,7 @@ async function start() {
     await putSettings({arxiv: {categories: picker.value()},
                        embedding: {specter2: document.getElementById("specter2").checked}});
     const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({keywords: document.getElementById("keywords").value.split("\n")})});
+      body: JSON.stringify({keywords: keywords.value()})});
     if (!r.ok) throw new Error(await r.text());
     localStorage.setItem("psort.welcomed", "1");
     const res = await busy("Preparing your first list…", () => followJob(() => post("/api/jobs/list",
@@ -130,7 +131,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("categories").replaceChildren(picker.node);
   document.getElementById("specter2").checked = S.values.embedding.specter2;
   const kw = (await (await fetch("/api/keywords")).json()).keywords;
-  document.getElementById("keywords").value = kw.join("\n");
+  keywords = keywordList(kw);
+  document.getElementById("keywords").replaceWith(keywords.node);
   document.getElementById("bibfile").onchange = addBibliography;
   document.getElementById("start").onclick = start;
   document.getElementById("skip").onclick = (e) => {

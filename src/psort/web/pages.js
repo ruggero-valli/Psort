@@ -72,6 +72,92 @@ function categoryPicker(current) {
   }};
 }
 
+/**
+ * The keyword editor: one box per keyword and an empty box at the end for the next one. A comma, semicolon
+ * or Enter starts the next keyword; pasted lists are split the same way. onchange() after every edit.
+ * Returns {node, value(), set(list)}.
+ */
+function keywordList(current, onchange = () => {}) {
+  const node = el("div", {className: "keywords"});
+  const rows = () => [...node.children];
+  const boxes = () => rows().map((r) => r.querySelector("input"));
+
+  function row(text = "") {
+    const box = el("input", {type: "text", value: text, spellcheck: false, autocomplete: "off",
+                             placeholder: "add a keyword", ariaLabel: "keyword"});
+    const del = el("button", {type: "button", className: "del", textContent: "×", title: "Remove this keyword",
+                              ariaLabel: "remove keyword"});
+    const r = el("div", {className: "kw"}, box, del);
+    del.onclick = () => { remove(r); onchange(); };
+    box.oninput = () => {
+      if (/[,;\n]/.test(box.value)) split(r, box.value);
+      tidy();
+      onchange();
+    };
+    box.onpaste = (e) => {
+      const text = (e.clipboardData || window.clipboardData).getData("text");
+      if (!/[,;\n]/.test(text)) return;
+      e.preventDefault();
+      split(r, box.value.slice(0, box.selectionStart) + text + box.value.slice(box.selectionEnd));
+      tidy();
+      onchange();
+    };
+    box.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (box.value.trim()) (r.nextSibling?.querySelector("input"))?.focus();
+      } else if (e.key === "Backspace" && !box.value && r.previousSibling) {
+        e.preventDefault();
+        const prev = r.previousSibling.querySelector("input");
+        if (r !== node.lastChild) remove(r);
+        prev.focus();
+      }
+    };
+    box.onblur = () => setTimeout(tidy, 0);
+    return r;
+  }
+
+  /** Text with separators: its keywords fill this row and new rows after it; the part after the last
+   * separator (being typed) goes in the last new row, which gets the focus. */
+  function split(r, text) {
+    const parts = text.split(/[,;\n]/).map((t) => t.trim());
+    const rest = parts.pop(), done = parts.filter(Boolean);
+    const box = r.querySelector("input");
+    if (!done.length) { box.value = rest; return; }
+    box.value = done[0];
+    let at = r;
+    for (const t of [...done.slice(1), rest]) { const n = row(t); at.after(n); at = n; }
+    const focus = at.querySelector("input");
+    focus.focus();
+    focus.setSelectionRange(focus.value.length, focus.value.length);
+  }
+
+  function remove(r) {
+    const next = r.nextSibling;
+    r.remove();
+    tidy();
+    (next || node.lastChild)?.querySelector("input").focus();
+  }
+
+  /** Exactly one empty box, the last; empty boxes elsewhere go, except the one being typed in. */
+  function tidy() {
+    for (const r of rows().slice(0, -1)) {
+      const b = r.querySelector("input");
+      if (!b.value.trim() && b !== document.activeElement) r.remove();
+    }
+    if (!node.lastChild || node.lastChild.querySelector("input").value.trim()) node.append(row());
+    rows().forEach((r) => r.classList.toggle("empty", !r.querySelector("input").value.trim()));
+  }
+
+  function set(list) {
+    node.replaceChildren(...list.map((t) => row(t)));
+    tidy();
+  }
+
+  set(current);
+  return {node, set, value: () => boxes().map((b) => b.value.trim()).filter(Boolean)};
+}
+
 function paperUrl(p) {
   return p.is_arxiv ? `https://arxiv.org/abs/${p.id}` : (p.doi ? `https://doi.org/${p.doi}` : "#");
 }

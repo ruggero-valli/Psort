@@ -47,7 +47,7 @@ mix-up between neutral and "not for me" papers.
 library and by the same authors. Before you have rated anything, that is the whole ranking, so importing a
 library is the best first step. Each file you add is a separate import; you can switch it off or remove it.
 
-**Keywords** (Training data page, one phrase per line) also help rank papers before you have rated any.
+**Keywords** (Training data page, one phrase per box) also help rank papers before you have rated any.
 
 **Learning.** Psort retrains itself when you open a new list and your ratings have changed; this takes a few
 seconds. Older ratings gradually count less, so the ranking follows your interests as they change.

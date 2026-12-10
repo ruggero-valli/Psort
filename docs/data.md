@@ -9,7 +9,7 @@ All your data is in one folder:
 | Mac | `~/Library/Application Support/Psort` |
 | Windows | `%LOCALAPPDATA%\Psort` (e.g. `C:\Users\you\AppData\Local\Psort`) |
 | Linux | `~/.local/share/psort` |
-| Linux, Flatpak | `~/.var/app/io.github.ruggero_valli.psort/data/psort` |
+| Linux, Flatpak | `~/.var/app/com.ruggerovalli.psort/data/psort` |
 
 It holds the database (`psort.sqlite`: papers, lists, ratings, library, keywords, settings), the trained model,
 and copies of the database that Psort saves before converting it to a new format. The language models are in

@@ -62,7 +62,7 @@ your computer warns you the first time. These are the steps to get past the warn
     ```
 
     The first Flatpak install also downloads the GNOME runtime (a few hundred MB, shared with other Flatpak
-    apps). Start Psort from the applications menu, or with `flatpak run io.github.ruggero_valli.psort`.
+    apps). Start Psort from the applications menu, or with `flatpak run com.ruggerovalli.psort`.
 
 ## Updating
 
@@ -75,7 +75,7 @@ and keeps a copy of the old database.
 
 - **Mac**: move Psort from Applications to the Bin.
 - **Windows**: Settings → Apps → Psort → Uninstall.
-- **Flatpak**: `flatpak uninstall io.github.ruggero_valli.psort`.
+- **Flatpak**: `flatpak uninstall com.ruggerovalli.psort`.
 - **Linux**: `sudo apt remove psort`.
 
 Uninstalling leaves your data in place, in case you reinstall. To remove it too, delete the data folder

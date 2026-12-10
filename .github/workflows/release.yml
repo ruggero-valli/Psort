@@ -100,6 +100,8 @@ jobs:
       - name: Install and self-test (Flatpak)
         if: matrix.name == 'flatpak'
         run: |
+          # the build already installed the app: test the downloadable bundle instead
+          flatpak uninstall --user -y --noninteractive com.ruggerovalli.psort
           flatpak install --user -y --noninteractive dist/*.flatpak
           app=$(flatpak list --app --columns=application | grep -i psort)
           # the sandbox has its own /tmp: the self-test writes its logs to a host folder instead

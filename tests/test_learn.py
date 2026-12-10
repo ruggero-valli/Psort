@@ -236,3 +236,32 @@ def test_bge_only(world, tmp_path):
     assert set(top) <= set(world.interesting)
     r = learn.evaluate(world.con, Cs=(0.1,), folds=3, log=lambda *a: None, models=("bge",))
     assert r["model"][0.1]["star_auc"] > 0.9
+
+
+def test_rank_metrics_with_ties():
+    # AUC: positives 0.8, 0.5 vs negatives 0.5, 0.1 -> pairs won 1 + 1 + 0.5 (tie) + 1 = 3.5 of 4
+    assert learn._auc(np.array([0.8, 0.5, 0.5, 0.1]), np.array([1, 1, 0, 0])) == pytest.approx(3.5 / 4)
+    assert np.isnan(learn._auc(np.array([0.1, 0.2]), np.array([1, 1])))
+    assert list(learn._ranks([3, 1, 3, 2])) == [3.5, 1, 3.5, 2]
+    assert learn._spearman([1, 2, 3, 4], [10, 20, 30, 40]) == pytest.approx(1)
+    assert learn._spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1)
+    # ranks [1, 2, 3, 4] vs [1.5, 1.5, 3, 4]: Pearson of the ranks
+    assert learn._spearman([1, 2, 3, 4], [5, 5, 6, 7]) == pytest.approx(np.corrcoef([1, 2, 3, 4], [1.5, 1.5, 3, 4])[0, 1])
+
+
+def test_fit_reaches_the_optimum():
+    rng = np.random.default_rng(1)
+    F = rng.normal(size=(40, 6))
+    truth = rng.normal(size=6)
+    a, b = rng.integers(0, 40, 300), rng.integers(0, 40, 300)
+    keep = a != b
+    a, b = a[keep], b[keep]
+    better = F[a] @ truth > F[b] @ truth
+    a, b = np.where(better, a, b), np.where(better, b, a)        # a: the better paper of each pair
+    w, C = rng.uniform(0.2, 1, len(a)), 0.5
+    coef = learn.fit(F, a, b, w, C)
+    X = F[a] - F[b]
+    p = 1 / (1 + np.exp(X @ coef))
+    grad = coef - 2 * C * X.T @ (w * p)                          # of |coef|^2/2 + 2C sum w log(1 + exp(-X coef))
+    assert np.abs(grad).max() < 1e-6
+    assert coef @ truth / np.linalg.norm(coef) / np.linalg.norm(truth) > 0.9   # it learned the ordering

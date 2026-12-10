@@ -157,10 +157,9 @@ tests/
 |---|---|---|
 | R7 ◐ | First release | 0.1.3 published (all six installers self-tested; tried by hand on Linux, Mac and Windows); left: 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
-| P1 | Speed | int8 language models again (rejected in R3: §2.4 and §5): re-run `zenith-papers evaluate` with today's ratings; if the loss stays small, release `models-2` and re-embed |
-| P2 | Size | leave sympy (from onnxruntime), huggingface_hub and hf_xet (from tokenizers) out of the installers: unused, ~45 MB of the ~350 MB installed (Briefcase cleanup); the self-test must still pass |
-| P3 | Size | scikit-learn and SciPy (~180 MB installed) replaced by numpy: the logistic regression in `learn.fit`, `roc_auc_score` and `spearmanr` in `learn.evaluate`; same `zenith-papers evaluate` numbers before and after |
-| U1 | Mac: key beeps | on macOS a key the page does not `preventDefault` goes back to AppKit, which beeps (`noResponderFor:`). The vote keys 1–4 beep although they work (`vote` returns before `preventDefault` in `web/app.js`), and so does any key that does nothing. Fix: `preventDefault` for the vote keys; decide whether to silence the rest too (in the page, keeping Page Up/Down and Home/End scrolling, or natively in pywebview's Cocoa window); check on a Mac |
+| P1 | Speed | int8 language models again. 2026-12-10, 767 ratings: int8 (dynamic, MatMul only) is 1.8× (SPECTER2) and 2.4× (bge) faster, cosine 0.97–0.99 to float, and `evaluate` is level with float on every metric (library only: top 10 % 0.86, AUC 0.775, ρ 0.419 vs 0.418; model C=0.3: top 10 % 0.98, AUC 0.922 vs 0.921, ρ 0.682 vs 0.682). Left: decide; then release `models-2` (word embeddings quantized too, for a smaller download), a model-version check on the stored embeddings, and re-embedding |
+| P2 ◐ | Size | huggingface_hub and hf_xet (from tokenizers) and sympy (older onnxruntime) are removed from the installers (`cleanup_paths`); left: the release build's self-tests pass, and the installed size measured |
+| U1 ◐ | Mac: key beeps | the vote keys `preventDefault`, and in the macOS window so does every key that would only type a character outside text fields (`web/desktop.js`); left: check on a Mac |
 | S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
 
 Development caveat: "Zenith App" runs this checkout's code on the real data, so opening it while editing runs

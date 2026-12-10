@@ -114,7 +114,7 @@ def selftest(window, base, result):
         checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:500]})
 
     try:
-        import numpy, onnxruntime, scipy.sparse, sklearn.linear_model, tokenizers  # noqa: E401,F401
+        import numpy, onnxruntime, tokenizers  # noqa: E401,F401
         print("selftest: libraries imported", flush=True)
         check("libraries", True, f"onnxruntime {onnxruntime.__version__}, {onnxruntime.get_available_providers()}")
     except Exception:

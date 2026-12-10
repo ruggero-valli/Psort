@@ -15,8 +15,6 @@ authors = [{ name = "Ruggero Valli" }]
 requires-python = ">=3.10"
 dependencies = [
     "numpy",
-    "scipy",
-    "scikit-learn",
     "fastapi",
     "uvicorn",
     "onnxruntime",                       # the language models (downloaded on first use), on the CPU
@@ -79,8 +77,6 @@ icon = "packaging/icons/zenith"           # .icns (macOS), .ico (Windows), PNGs 
 sources = ["src/zenith_papers"]
 requires = [
     "numpy",
-    "scipy",
-    "scikit-learn",
     "fastapi",
     "uvicorn",
     "onnxruntime",
@@ -88,6 +84,13 @@ requires = [
     "truststore",
     "pywebview>=5",
     "tomli; python_version < '3.11'",
+]
+# Installed as dependencies but never used: huggingface_hub (and its hf_xet) by tokenizers, only for downloading
+# tokenizers from the Hugging Face hub; sympy by older onnxruntime versions. The self-test still runs without them.
+cleanup_paths = [
+    "**/huggingface_hub", "**/huggingface_hub-*.dist-info",
+    "**/hf_xet", "**/hf_xet-*.dist-info",
+    "**/sympy", "**/sympy-*.dist-info",
 ]
 
 [tool.briefcase.app.zenith-papers.macOS]

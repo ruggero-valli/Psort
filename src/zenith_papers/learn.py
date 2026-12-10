@@ -233,14 +233,40 @@ def library_score(F, n_knn):
 
 # ------------------------------------------------------------------ model
 
-def fit(Xd, w, C):
-    """Pairwise logistic regression without intercept on difference vectors (both orientations)."""
-    from sklearn.linear_model import LogisticRegression
-    X = np.vstack([Xd, -Xd])
-    y = np.r_[np.ones(len(Xd)), np.zeros(len(Xd))]
-    lr = LogisticRegression(C=C, fit_intercept=False, max_iter=3000)
-    lr.fit(X, y, sample_weight=np.r_[w, w])
-    return lr.coef_.ravel()
+def fit(F, a, b, w, C, tol=1e-6, max_iter=50):
+    """Pairwise logistic regression without intercept: row a[i] of F is better than row b[i], with weight w[i].
+    Minimises |coef|^2 / 2 + 2C sum_i w_i log(1 + exp(-(F[a_i] - F[b_i]) . coef)), the L2-regularised logistic
+    loss of the difference vectors in both orientations, by Newton's method. The pairs join few papers, so
+    each step works on those papers (F[u]) and on the pairs as a weighted graph between them (its Laplacian),
+    never on one row per pair."""
+    u, inv = np.unique(np.r_[a, b], return_inverse=True)
+    G, ia, ib, n = F[u], inv[:len(a)], inv[len(a):], len(u)
+    cw = 2 * C * np.asarray(w, float)
+    coef = np.zeros(F.shape[1])
+    K = G @ G.T if n < G.shape[1] else None
+    for _ in range(max_iter):
+        s = G @ coef
+        p = 0.5 * (1 - np.tanh((s[ia] - s[ib]) / 2))           # sigmoid(-margin), without overflow
+        r = np.bincount(ia, cw * p, n) - np.bincount(ib, cw * p, n)
+        grad = coef - G.T @ r
+        h = cw * p * (1 - p)
+        L = np.zeros((n, n))
+        np.add.at(L, (ia, ia), h)
+        np.add.at(L, (ib, ib), h)
+        np.add.at(L, (ia, ib), -h)
+        np.add.at(L, (ib, ia), -h)
+        # the Newton step H^-1 grad, H = I + G' L G: with fewer papers than features, through the papers'
+        # n x n system (I + G' L G)^-1 = I - G' (I + L G G')^-1 L G
+        if n < G.shape[1]:
+            step = grad - G.T @ np.linalg.solve(np.eye(n) + L @ K, L @ (G @ grad))
+        else:
+            H = G.T @ (L @ G)
+            H[np.diag_indices_from(H)] += 1
+            step = np.linalg.solve(H, grad)
+        coef -= step
+        if np.abs(step).max() <= tol * max(1.0, np.abs(coef).max()):
+            break
+    return coef
 
 
 class Scaler:
@@ -257,10 +283,9 @@ class Scaler:
         return F
 
 
-def _design(F, index, pairs):
-    a = np.array([index[p] for p, *_ in pairs])
-    b = np.array([index[q] for _, q, *_ in pairs])
-    return F[a] - F[b]
+def _pair_rows(index, pairs):
+    """Rows of the better and of the worse paper of each pair."""
+    return (np.array([index[p] for p, *_ in pairs], int), np.array([index[q] for _, q, *_ in pairs], int))
 
 
 def _pair_acc(score, index, pairs):
@@ -269,9 +294,31 @@ def _pair_acc(score, index, pairs):
     return sum(score[index[p[0]]] > score[index[p[1]]] for p in pairs) / len(pairs)
 
 
+def _ranks(x):
+    """Ranks 1..n, ties sharing their average rank."""
+    x = np.asarray(x, float)
+    order = np.argsort(x, kind="stable")
+    ranks = np.empty(len(x))
+    ranks[order] = np.arange(1, len(x) + 1)
+    _, inv, counts = np.unique(x, return_inverse=True, return_counts=True)
+    sums = np.bincount(inv, ranks)
+    return (sums / counts)[inv]
+
+
 def _auc(score, y):
-    from sklearn.metrics import roc_auc_score
-    return roc_auc_score(y, score) if 0 < y.sum() < len(y) else float("nan")
+    """Area under the ROC curve: the chance that a positive scores above a negative (ties count half)."""
+    y = np.asarray(y, bool)
+    n1, n0 = y.sum(), len(y) - y.sum()
+    if not (n1 and n0):
+        return float("nan")
+    return float((_ranks(score)[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def _spearman(x, y):
+    rx, ry = _ranks(x), _ranks(y)
+    if rx.std() == 0 or ry.std() == 0:
+        return float("nan")
+    return float(np.corrcoef(rx, ry)[0, 1])
 
 
 def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs=None, models=embed.MODELS):
@@ -291,7 +338,6 @@ def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs
     labelling schemes; held-out metrics still use the tiers). Author-vote features use training-fold
     labels only.
     """
-    from scipy.stats import spearmanr
     t0 = time.time()
     lab = labels(con)
     pairs = all_pairs(con, lab) if pairs is None else pairs
@@ -324,7 +370,7 @@ def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs
         tv = sorted(test)
         st = s[[index[p] for p in tv]]
         r["auc"].append(_auc(st, np.array([p in stars for p in tv])))
-        r["rho"].append(spearmanr(st, [tier[p] for p in tv]).statistic)
+        r["rho"].append(_spearman(st, [tier[p] for p in tv]))
         r["acc"].append(_pair_acc(s, index, test_pairs))
         pcts = []
         for p in tv:
@@ -344,9 +390,9 @@ def evaluate(con, Cs=(0.1, 0.3, 1.0), folds=5, seed=0, log=print, drop=(), pairs
         F[:, fz.groups["authors"]] = fz.author_features(ids, _authors_of(con, ids))
         Fs = Scaler(F, fz.n_scalar)(F)[:, keep]
         record(base, base_score, test, test_pairs)
-        Xd = _design(Fs, index, [pairs[i] for i in train_idx])
+        a, b = _pair_rows(index, [pairs[i] for i in train_idx])
         for C in Cs:
-            record(res[C], Fs @ fit(Xd, w_all[train_idx], C), test, test_pairs)
+            record(res[C], Fs @ fit(Fs, a, b, w_all[train_idx], C), test, test_pairs)
 
     def summary(r):
         out = {"star_top10": float(np.nanmean(r["top10"])), "star_top10_sd": float(np.nanstd(r["top10"])),
@@ -405,9 +451,10 @@ def train(con, path, cfg=None, log=print):
         f"SELECT id FROM papers WHERE origin = 'arxiv' {embedded} ORDER BY id LIMIT 3000", models)]
     scaler = Scaler(fz(sample), fz.n_scalar)
     index = {pid: i for i, pid in enumerate(ids)}
-    Xd = _design(scaler(fz(ids)), index, pairs)
-    coef_long = fit(Xd, pair_weights(pairs, s["half_life_long_days"]), s["C"])
-    coef_short = fit(Xd, pair_weights(pairs, s["half_life_short_days"]), s["C"])
+    F = scaler(fz(ids))
+    a, b = _pair_rows(index, pairs)
+    coef_long = fit(F, a, b, pair_weights(pairs, s["half_life_long_days"]), s["C"])
+    coef_short = fit(F, a, b, pair_weights(pairs, s["half_life_short_days"]), s["C"])
     meta = {"created": _now().isoformat(timespec="seconds"),
             "n_votes": sum(len(v) for v in lab.values()), "n_pairs": len(pairs),
             "settings": s, "n_scalar": fz.n_scalar, "models": list(models), "version": VERSION,

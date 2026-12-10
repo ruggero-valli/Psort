@@ -10,8 +10,12 @@ the data format may still change (the database is migrated automatically, after 
   icon and the logo in the window and the user guide; the README shows it as the Z of the name "Zenith".
 - The installers name their system: `Zenith-<version>-macOS.dmg`, `Zenith-<version>-Windows.msi`,
   `Zenith-<version>-Linux-x86_64.flatpak` (0.2.0's files were renamed the same way).
+- Training is much faster (767 ratings: 1 s instead of 25 s), and so is `evaluate`; it needs neither scikit-learn nor SciPy,
+  which leaves the installed app about 180 MB smaller. The installers also leave out huggingface_hub and hf_xet,
+  which Zenith never uses.
 
 ### Fixed
+- On macOS, the vote keys 1–4 and keys that do nothing no longer make the window beep.
 - Training ("Retrain now", or after new ratings) stopped with "AssertionError: missing embeddings" when the
   database held arXiv papers fetched but never shown in a list (e.g. the margin around a date range).
 

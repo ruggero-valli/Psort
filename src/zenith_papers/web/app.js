@@ -437,7 +437,10 @@ document.addEventListener("keydown", (e) => {
   }
   if (S.screen !== "paper") return;     // the start screen is mouse-driven
 
-  if ("1234".includes(e.key) && e.key.length === 1) return vote(parseInt(e.key, 10));
+  if ("1234".includes(e.key) && e.key.length === 1) {
+    e.preventDefault();
+    return vote(parseInt(e.key, 10));
+  }
   const act = {
     " ": next, ArrowRight: next, ArrowLeft: prev,
     p: () => openLink("pdf"), o: () => openLink("abs"),

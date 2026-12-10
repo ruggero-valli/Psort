@@ -1,5 +1,6 @@
 """Settings (defaults + the user's values in the database), the data folder, the command line's --data-dir."""
 import sqlite3
+import sys
 
 import pytest
 
@@ -58,7 +59,7 @@ def test_data_folder(tmp_path, monkeypatch):
     assert config.load()["data"]["db"] == str((tmp_path / "x" / "zenith.sqlite").resolve())
     monkeypatch.delenv(paths.ENV)
     assert paths.data_dir() == paths.default_data_dir().resolve()
-    assert paths.default_data_dir().name.lower() == "zenith-papers"
+    assert paths.default_data_dir().name == ("zenith-papers" if sys.platform.startswith("linux") else "Zenith")
 
 
 def test_cli_data_dir_and_restore_of_a_database_file(world, tmp_path, monkeypatch, capsys):

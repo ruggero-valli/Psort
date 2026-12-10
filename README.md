@@ -1,4 +1,7 @@
-# <img src="docs/logo.svg" width="44" alt="" align="top"> Zenith
+<h1><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-full-dark.svg">
+  <img src="docs/logo-full.svg" height="60" alt="Zenith">
+</picture></h1>
 
 Zenith sorts each day's new arXiv astro-ph papers by how likely you are to want to read them, and shows them to
 you one at a time. You rate each paper with one key; Zenith learns from your ratings and from your own

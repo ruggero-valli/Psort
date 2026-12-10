@@ -3,6 +3,12 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
+## [Unreleased]
+
+### Changed
+- **New logo**: a Z of stars, brighter the higher they stand, up to the gold star at the top. It is the app
+  icon and the logo in the window and the user guide; the README shows it as the Z of the name "Zenith".
+
 ## [0.2.0] — 2026-12-10
 
 ### Added

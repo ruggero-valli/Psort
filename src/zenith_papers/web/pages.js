@@ -1,5 +1,5 @@
 // Shared helpers for the sub pages (reading list, history, stats).
-const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 54L22 42 33 46 44 28 54 12" fill="none" stroke="#2f5fb3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="54" r="3.4" fill="currentColor" opacity=".4"/><circle cx="22" cy="42" r="4" fill="currentColor" opacity=".55"/><circle cx="33" cy="46" r="3.6" fill="currentColor" opacity=".5"/><circle cx="44" cy="28" r="4.8" fill="currentColor" opacity=".75"/><path d="M54 2.5l3.4 7 7.7 1.1-5.6 5.4 1.3 7.7-6.8-3.6-6.8 3.6 1.3-7.7-5.6-5.4 7.7-1.1z" fill="#e0a800"/></svg>';
+const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 21 51 11 26 34 8 54 56 43" fill="none" stroke="#2f5fb3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="54" r="3.2" fill="currentColor" opacity=".4"/><circle cx="56" cy="43" r="3.6" fill="currentColor" opacity=".5"/><circle cx="26" cy="34" r="4.2" fill="currentColor" opacity=".6"/><circle cx="13" cy="21" r="4.8" fill="currentColor" opacity=".75"/><path d="M51 1L53.6 7.4L60.5 7.9L55.3 12.4L56.9 19.1L51 15.5L45.1 19.1L46.7 12.4L41.5 7.9L48.4 7.4z" fill="#e0a800"/></svg>';
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);

@@ -7,14 +7,21 @@ your library: a few minutes, with progress at the top of the window. After that,
 under a minute. To make it faster, switch off SPECTER2 in [Settings](pages.md#settings) (but see
 [the language models](learning.md#the-language-models)).
 
-## "fetch failed" or no papers
+## "Could not download the papers from arXiv" or no papers
 
-Psort could not reach arXiv: check your internet connection. It ranks the papers it already has meanwhile. If
-the categories in [Settings](pages.md#settings) are mistyped, nothing matches them: a category looks like
+Psort could not reach arXiv, so it makes no list: check your internet connection and try again. arXiv
+sometimes answers slowly or turns requests away when busy; then try again a few minutes later. If the
+categories in [Settings](pages.md#settings) are mistyped, nothing matches them: a category looks like
 `astro-ph`, `astro-ph.GA` or `gr-qc`.
 
 arXiv does not announce on weekends and some holidays; Psort's dates follow arXiv's weekday schedule but do not
 know about holidays, so a holiday shows up as an empty day.
+
+## A .bib file is not read completely
+
+An entry Psort cannot read (unbalanced braces, a missing `=`) is skipped; the message after the import names
+it and its line. The other entries are imported. Fix the entry in your reference manager (or in the file) and
+add the file again: entries already in the library are not duplicated.
 
 ## The language models do not download
 

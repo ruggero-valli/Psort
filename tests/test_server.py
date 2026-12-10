@@ -52,6 +52,17 @@ def test_new_list_errors(client):
     assert client.get("/api/lists/999").status_code == 404
 
 
+def test_new_list_stops_when_arxiv_fails(client, monkeypatch):
+    """No list of the few papers already known: the fetch failure is the answer."""
+    from psort import fetch
+
+    def offline(*args, **kw):
+        raise OSError("no network")
+    monkeypatch.setattr(fetch, "fetch_range", offline)
+    r = client.post("/api/lists", json=WEEK)
+    assert r.status_code == 502 and "no network" in r.json()["detail"]
+
+
 def test_vote_tiers_and_star(client):
     L = new_list(client)
     lid, p = L["list"]["id"], client.world.arxiv[0]

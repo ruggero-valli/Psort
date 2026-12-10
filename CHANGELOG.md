@@ -8,6 +8,22 @@ the data format may still change (the database is migrated automatically, after 
 ### Added
 - Linux installers for Ubuntu 26.04 and 22.04 (and their derivatives) besides 24.04, and a Flatpak for any
   distribution. Psort runs on Python 3.10 to 3.14.
+- The installers' self-test also checks that HTTPS works.
+
+### Changed
+- The first list is about twice as fast: only the papers of the list (and the library) get embeddings, not
+  the extra days fetched around it.
+- While Psort waits for arXiv, the progress bar moves; bibliography imports show their count of entries
+  from the start.
+- A malformed `.bib` entry is skipped and named in the import message; the rest of the file is imported.
+
+### Fixed
+- macOS and Windows: "CERTIFICATE_VERIFY_FAILED" on every download (arXiv, the language models). Psort now
+  checks certificates against the operating system's store.
+- `.bib` files from Zotero with escaped braces (`\{`, `\}`) in an abstract stopped the import ("expected '='
+  at offset …"). Zotero's `{\textless}`, `{\textasciitilde}`, `\$` and similar now read as `<`, `∼`, `$`.
+- When arXiv could not be reached, a new list was made of the few papers already in the database, and the
+  welcome page did not say why. Psort now stops with the reason.
 
 ## [0.1.0] — 2026-12-09
 First release: installers for macOS (Apple Silicon, macOS 14 or later), Windows and Linux, a welcome page for new users, a

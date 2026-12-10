@@ -122,3 +122,21 @@ def test_embed_missing_with_the_stand_in(release, con, monkeypatch):
     ids, mat = embed.load(con, "bge")
     assert len(ids) == 3 and mat.shape == (3, 768)
     assert embed.embed_missing(con)["bge"][0] == 0                            # nothing left to do
+
+
+def test_embed_missing_only_what_is_needed(con, monkeypatch):
+    """With ids: those, the library and the lists' papers; papers fetched but never shown wait."""
+    from psort import db
+    for pid in ("2612.00001", "2612.00002", "2612.00003", "lib1"):
+        db.upsert_paper(con, {"id": pid, "title": pid, "abstract": "", "authors": [], "origin": "arxiv"})
+    iid = db.new_import(con, "bibtex", "x.bib")
+    con.execute("INSERT INTO library (paper_id, import_id, source) VALUES ('lib1', ?, 'bibtex')", (iid,))
+
+    class Model:
+        def encode(self, texts):
+            return np.ones((len(texts), 768), np.float32)
+    monkeypatch.setattr(embed, "get_model", lambda name, progress=None: Model())
+    embed.embed_missing(con, ("bge",), ids=["2612.00001"])
+    assert sorted(embed.load(con, "bge")[0]) == ["2612.00001", "lib1"]
+    embed.embed_missing(con, ("bge",))                               # no ids: everything
+    assert len(embed.load(con, "bge")[0]) == 4

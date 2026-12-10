@@ -153,10 +153,11 @@ class NewList(BaseModel):
     include_seen: bool = False
 
 
-def embed_new(c, progress=jobs.no_progress):
-    """Compute the missing embeddings (new papers, or all after restoring a backup without them)."""
+def embed_new(c, progress=jobs.no_progress, ids=()):
+    """Compute the missing embeddings of `ids`, the library and the lists (new papers, or all after
+    restoring a backup without them)."""
     with ranker._lock:
-        embed.embed_missing(c, embed.active_models(CFG), chunk=64, progress=progress)
+        embed.embed_missing(c, embed.active_models(CFG), chunk=64, progress=progress, ids=ids)
 
 
 @app.post("/api/lists")
@@ -195,8 +196,10 @@ def make_list(req, progress=jobs.no_progress):
         progress("Fetching papers from arXiv")
         fetch.fetch_range(c, CFG, lo, hi, progress=lambda d, t: progress("Fetching papers from arXiv", d, t))
         db.merge_doi_duplicates(c)
-    except Exception as e:  # offline etc.: rank what we have
-        warnings.append(f"fetch failed: {e}")
+    except Exception as e:
+        # without them the list would hold only the papers already in the database
+        raise HTTPException(502, f"Could not download the papers from arXiv ({e}). Check your internet "
+                                 "connection and try again; if arXiv is busy, try again in a few minutes.")
 
     days = [d.isoformat() for d in listings]
     q = ",".join("?" * len(days))
@@ -215,7 +218,7 @@ def make_list(req, progress=jobs.no_progress):
         return {"list": None, "items": [], "hidden_seen": hidden, "warnings": warnings,
                 "listings": days}
     try:
-        embed_new(c, progress)
+        embed_new(c, progress, ids)
         model = current_model(c, progress)
     except Exception as e:
         model = None

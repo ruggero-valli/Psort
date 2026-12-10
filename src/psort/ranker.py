@@ -94,7 +94,7 @@ def score(con, ids, learned=None, models=embed.MODELS):
     The "why" explanation is the same in both cases. `models`: the embedding models in use (bge always).
     """
     with _lock:
-        embed.embed_missing(con, models)  # papers fetched since the last embed
+        embed.embed_missing(con, models, ids=ids)  # papers fetched since the last embed
         ref, titles = _reference(con, models)
         kws, Q = _keywords(con)
         parts, nearest = [], None
@@ -188,7 +188,7 @@ def search(con, query, ids):
     Returns {paper_id: {"score", "why"}} for matching papers only.
     """
     with _lock:
-        embed.embed_missing(con, ("bge",))
+        embed.embed_missing(con, ("bge",), ids=ids)
         q = embed.encode_queries([query])[0]
         got, C = embed.load(con, "bge", ids)
     if not got:

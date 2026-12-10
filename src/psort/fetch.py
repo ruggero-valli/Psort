@@ -27,6 +27,17 @@ NS = {"a": "http://www.w3.org/2005/Atom",
 _last_request = [0.0]
 
 
+def use_system_certificates():
+    """Check HTTPS certificates against the operating system's store (macOS Keychain, Windows certificate
+    store, Linux CA files), for every HTTPS request of the process: the Python inside the installers has
+    no certificate file of its own, and Windows downloads root certificates only when first needed."""
+    try:
+        import truststore
+        truststore.inject_into_ssl()
+    except Exception as e:                       # Python's default (works where OpenSSL finds a CA file)
+        print(f"truststore unavailable ({e}); using Python's default certificates", flush=True)
+
+
 def _get(url, cfg, retries=4):
     """HTTP GET respecting arXiv's rate limit, with retries on transient errors."""
     delay = cfg["arxiv"]["delay_seconds"]
@@ -164,6 +175,8 @@ def fetch_ids(con, cfg, ids, progress=None):
     found = set()
     ids = list(dict.fromkeys(ids))
     chunk = 100
+    if progress:
+        progress(0, len(ids))
     for i in range(0, len(ids), chunk):
         part = ids[i:i + chunk]
         for p in _api_pages({"id_list": ",".join(part)}, cfg):

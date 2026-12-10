@@ -21,6 +21,7 @@ dependencies = [
     "uvicorn",
     "onnxruntime",                       # the language models (downloaded on first use), on the CPU
     "tokenizers",
+    "truststore",                        # HTTPS checked against the system's certificates
     "pywebview>=5",                      # the app window (Linux also needs PyGObject + WebKitGTK)
     "tzdata; sys_platform == 'win32'",   # Windows has no time zone database (arXiv's schedule is New York time)
     "tomli; python_version < '3.11'",    # tomllib before Python 3.11
@@ -84,6 +85,7 @@ requires = [
     "uvicorn",
     "onnxruntime",
     "tokenizers",
+    "truststore",
     "pywebview>=5",
     "tomli; python_version < '3.11'",
 ]

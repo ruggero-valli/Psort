@@ -101,6 +101,12 @@ def selftest(window, base, result):
         check("libraries", True, f"onnxruntime {onnxruntime.__version__}, {onnxruntime.get_available_providers()}")
     except Exception:
         check("libraries", False, traceback.format_exc())
+    try:                                         # HTTPS works (certificates found): arXiv and the models
+        import urllib.request
+        with urllib.request.urlopen("https://github.com/ruggero-valli/Psort", timeout=30) as r:
+            check("https", r.status == 200, r.status)
+    except Exception:
+        check("https", False, traceback.format_exc())
     for path, name, js in PAGE_CHECKS:
         try:
             window.load_url(base + path)

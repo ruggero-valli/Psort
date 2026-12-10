@@ -128,15 +128,25 @@ def paper_text(name, title, abstract):
     return f"{title}. {abstract}".strip()
 
 
-def embed_missing(con, names=MODELS, chunk=512, progress=None):
-    """Embed every paper that has no cached vector for the given models. Returns {model: (n, seconds)}.
+def embed_missing(con, names=MODELS, chunk=512, progress=None, ids=None):
+    """Embed the papers that have no cached vector for the given models. Returns {model: (n, seconds)}.
+    All papers, or with `ids` only those, the library and the papers of lists (papers fetched but never
+    shown, e.g. the margin around a date range, wait until they are needed).
     progress(stage, done, total): "Computing embeddings (<model>)" in papers, or "Downloading the <model>
     model (MB)"."""
     report = {}
+    if ids is not None:
+        con.execute("CREATE TEMP TABLE IF NOT EXISTS embed_wanted (id TEXT PRIMARY KEY)")
+        con.execute("DELETE FROM embed_wanted")
+        con.executemany("INSERT OR IGNORE INTO embed_wanted VALUES (?)", [(i,) for i in ids])
+        scope = ("AND (id IN (SELECT id FROM embed_wanted) OR id IN (SELECT paper_id FROM library) "
+                 "OR id IN (SELECT paper_id FROM list_items))")
+    else:
+        scope = ""
     for name in names:
         rows = con.execute(
             "SELECT id, title, abstract FROM papers WHERE id NOT IN "
-            "(SELECT paper_id FROM embeddings WHERE model = ?) ORDER BY id", (name,)).fetchall()
+            f"(SELECT paper_id FROM embeddings WHERE model = ?) {scope} ORDER BY id", (name,)).fetchall()
         if not rows:
             report[name] = (0, 0.0)
             continue

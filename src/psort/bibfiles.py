@@ -12,7 +12,8 @@ import unicodedata
 
 NEW_ID = r"\d{4}\.\d{4,5}"
 OLD_ID = r"[a-z\-]+(?:\.[A-Z]{2})?/\d{7}"
-ARXIV_IN_TEXT = re.compile(rf"(?:arxiv\.org/(?:abs|pdf)/|arxiv:\s*)({NEW_ID}|{OLD_ID})", re.I)
+ARXIV_IN_TEXT = re.compile(rf"(?:arxiv\.org/(?:abs|pdf)/|arxiv:\s*|10\.48550/arxiv\.)({NEW_ID}|{OLD_ID})", re.I)
+ADS_ARXIV = re.compile(r"\b\d{4}arXiv(\d{4})(\d{5})[A-Z]\b")       # ADS bibcode of an arXiv preprint (2015-)
 ARXIV_BARE = re.compile(rf"^\s*(?:arxiv:\s*)?({NEW_ID}|{OLD_ID})(?:v\d+)?\s*$", re.I)
 DOI = re.compile(r"(10\.\d{4,9}/\S+)")
 DAY = re.compile(r"(\d{4}-\d{2}-\d{2})")
@@ -26,6 +27,9 @@ def find_arxiv_id(*texts, bare=False):
         m = (ARXIV_BARE.match(t) if bare else None) or ARXIV_IN_TEXT.search(t)
         if m:
             return re.sub(r"v\d+$", "", m.group(1))
+        m = ADS_ARXIV.search(t)
+        if m:
+            return f"{m.group(1)}.{m.group(2)}"
     return None
 
 
@@ -53,20 +57,28 @@ LETTER_ACCENT = re.compile(r"\\([cvuHkr])(?:\s+|\s*\{)(\\i|[A-Za-z])\}?")   # \c
 SPECIAL = re.compile(r"\\(aa|AA|ss|ae|AE|oe|OE|o|O|l|L|i|j)(?![A-Za-z])\s?")
 
 
+TEXT_SYMBOLS = {"textasciitilde": "∼", "textless": "<", "textgreater": ">", "textbackslash": "\\",
+                "textasciicircum": "^", "textunderscore": "_", "textbar": "|", "textbraceleft": "{",
+                "textbraceright": "}", "textendash": "–", "textemdash": "—", "textdegree": "°"}
+TEXT_SYMBOL = re.compile(r"\{?\\(" + "|".join(TEXT_SYMBOLS) + r")(?![A-Za-z])\}?")
+
+
 def latex_to_text(s):
-    """Accents and special letters to Unicode; braces and `~` removed outside $math$ (kept for KaTeX)."""
+    """Accents and special letters to Unicode; braces and `~` removed outside $math$ (kept for KaTeX).
+    An escaped \\$ is a dollar sign, not math."""
     if not s:
         return ""
-    parts = re.split(r"(\$[^$]*\$)", s)
+    parts = re.split(r"((?<!\\)\$(?:[^$\\]|\\.)*(?<!\\)\$)", s)
     out = []
     for k, part in enumerate(parts):
         if k % 2:                                   # inside $...$: leave for KaTeX
             out.append(part)
             continue
+        part = TEXT_SYMBOL.sub(lambda m: TEXT_SYMBOLS[m.group(1)], part)   # Zotero: {\textless}
         part = SYMBOL_ACCENT.sub(_accent, part)
         part = LETTER_ACCENT.sub(_accent, part)
         part = SPECIAL.sub(lambda m: LETTERS[m.group(1)], part)
-        part = re.sub(r"\\([&%#_$])", r"\1", part)
+        part = re.sub(r"\\([&%#_${}])", r"\1", part)
         part = re.sub(r"\\(?:text(?:it|bf|rm|sc|sl|tt|sf|up)|emph|mathrm|it|bf|em|rm|sc|sl|tt|sf)(?![A-Za-z])\s*",
                       "", part)
         part = part.replace("~", " ").replace("{", "").replace("}", "")
@@ -126,47 +138,77 @@ class BibTeXError(ValueError):
     pass
 
 
-def parse_bibtex_entries(text):
-    """[(entry_type, key, {field: raw value})] with @string macros expanded; @comment/@preamble skipped."""
+def parse_bibtex_entries(text, errors=None):
+    """[(entry_type, key, {field: raw value})] with @string macros expanded; @comment/@preamble skipped.
+
+    A malformed entry raises BibTeXError; with an `errors` list it is skipped instead and
+    (entry key or "line N", message) appended, and reading goes on at the next line starting with "@".
+    """
     macros = dict(MONTHS)
-    out, i, n = [], 0, len(text)
+    out, i = [], 0
     while True:
         i = text.find("@", i)
         if i < 0:
             return out
-        m = re.match(r"@\s*([A-Za-z]+)\s*([{(])", text[i:])
-        if not m:
-            i += 1
+        try:
+            entry, i = _parse_one(text, i, macros)
+        except BibTeXError as e:
+            if errors is None:
+                raise
+            m = re.compile(r"@\s*[A-Za-z]+\s*[{(]\s*([^,\s]+)\s*,").match(text, i)
+            errors.append((m.group(1) if m else f"line {_line(text, i)}", str(e)))
+            nxt = re.compile(r"^\s*@", re.M).search(text, i + 1)
+            i = nxt.end() - 1 if nxt else len(text)
             continue
-        kind, close = m.group(1).lower(), "}" if m.group(2) == "{" else ")"
-        j = i + m.end()
-        if kind in ("comment", "preamble"):
-            i = _skip_group(text, j - 1)
-            continue
-        if kind == "string":
-            name, j = _read_name(text, j)
-            j = _expect(text, j, "=")
-            value, j = _read_value(text, j, macros)
-            macros[name.lower()] = value
-            i = _skip_ws(text, j) + 1
-            continue
-        k = text.find(",", j)
-        if k < 0:
-            raise BibTeXError(f"entry without fields at offset {i}")
-        key, j, fields = text[j:k].strip(), k + 1, {}
-        while True:
-            j = _skip_ws(text, j)
-            if j >= n or text[j] == close:
-                break
-            name, j = _read_name(text, j)
-            j = _expect(text, j, "=")
-            value, j = _read_value(text, j, macros)
-            fields[name.lower()] = value
-            j = _skip_ws(text, j)
-            if j < n and text[j] == ",":
-                j += 1
-        out.append((kind, key, fields))
-        i = j + 1
+        if entry:
+            out.append(entry)
+
+
+def _parse_one(text, i, macros):
+    """Parse the item at text[i] == "@": (entry or None, index after it)."""
+    n = len(text)
+    m = re.compile(r"@\s*([A-Za-z]+)\s*([{(])").match(text, i)
+    if not m:
+        return None, i + 1
+    kind, close = m.group(1).lower(), "}" if m.group(2) == "{" else ")"
+    j = m.end()
+    if kind in ("comment", "preamble"):
+        return None, _skip_group(text, j - 1)
+    if kind == "string":
+        name, j = _read_name(text, j)
+        j = _expect(text, j, "=")
+        value, j = _read_value(text, j, macros)
+        macros[name.lower()] = value
+        return None, _skip_ws(text, j) + 1
+    k = text.find(",", j)
+    if k < 0:
+        raise BibTeXError(f"entry without fields at line {_line(text, i)}")
+    key, j, fields = text[j:k].strip(), k + 1, {}
+    while True:
+        j = _skip_ws(text, j)
+        if j >= n or text[j] == close:
+            break
+        name, j = _read_name(text, j)
+        j = _expect(text, j, "=")
+        value, j = _read_value(text, j, macros)
+        fields[name.lower()] = value
+        j = _skip_ws(text, j)
+        if j < n and text[j] == ",":
+            j += 1
+    return (kind, key, fields), j + 1
+
+
+def _line(text, j):
+    return text.count("\n", 0, j) + 1
+
+
+def _escaped(text, k):
+    """True if text[k] follows an odd number of backslashes (\\{ is a literal brace, as biber and Zotero
+    read it)."""
+    b = k
+    while b > 0 and text[b - 1] == "\\":
+        b -= 1
+    return (k - b) % 2 == 1
 
 
 def _skip_ws(text, j):
@@ -178,7 +220,7 @@ def _skip_ws(text, j):
 def _expect(text, j, ch):
     j = _skip_ws(text, j)
     if j >= len(text) or text[j] != ch:
-        raise BibTeXError(f"expected {ch!r} at offset {j}")
+        raise BibTeXError(f"expected {ch!r} at line {_line(text, j)}")
     return j + 1
 
 
@@ -186,7 +228,7 @@ def _read_name(text, j):
     j = _skip_ws(text, j)
     m = re.compile(r"[^\s=,{}()\"#]+").match(text, j)
     if not m:
-        raise BibTeXError(f"expected a field name at offset {j}")
+        raise BibTeXError(f"expected a field name at line {_line(text, j)}")
     return m.group(0), m.end()
 
 
@@ -195,13 +237,15 @@ def _skip_group(text, j):
     open_, close = text[j], "}" if text[j] == "{" else ")"
     depth = 0
     for k in range(j, len(text)):
+        if _escaped(text, k):
+            continue
         if text[k] == open_:
             depth += 1
         elif text[k] == close:
             depth -= 1
             if depth == 0:
                 return k + 1
-    raise BibTeXError(f"unbalanced {open_!r} at offset {j}")
+    raise BibTeXError(f"unbalanced {open_!r} at line {_line(text, j)}")
 
 
 def _read_value(text, j, macros):
@@ -219,14 +263,15 @@ def _read_value(text, j, macros):
         elif ch == '"':
             depth, k = 0, j + 1
             while k < len(text) and not (text[k] == '"' and depth == 0 and text[k - 1] != "\\"):
-                depth += {"{": 1, "}": -1}.get(text[k], 0)
+                if not _escaped(text, k):
+                    depth += {"{": 1, "}": -1}.get(text[k], 0)
                 k += 1
             parts.append(text[j + 1:k])
             j = k + 1
         else:
             m = re.compile(r"[^\s,#{}()\"]+").match(text, j)
             if not m:
-                raise BibTeXError(f"bad value at offset {j}")
+                raise BibTeXError(f"bad value at line {_line(text, j)}")
             word = m.group(0)
             parts.append(word if word.isdigit() else macros.get(word.lower(), word))
             j = m.end()
@@ -245,7 +290,8 @@ def item_from_bibtex(kind, key, f):
     eprint = f.get("eprint", "")
     arxiv = (find_arxiv_id(eprint, f.get("arxivid"), f.get("arxiv"), bare=True)
              if (f.get("archiveprefix", "").lower() in ("arxiv", "") or f.get("arxivid") or f.get("arxiv")) else None)
-    arxiv = arxiv or find_arxiv_id(f.get("url"), f.get("journal"), f.get("note"), f.get("howpublished"))
+    arxiv = arxiv or find_arxiv_id(f.get("url"), f.get("doi"), f.get("adsurl"), f.get("journal"),
+                                   f.get("journaltitle"), f.get("note"), f.get("howpublished"))
     year = re.search(r"\d{4}", f.get("year", "") or f.get("date", ""))
     added = next((m.group(1) for name in ("date-added", "timestamp", "added-at", "creationdate", "urldate")
                   for m in [DAY.search(f.get(name, ""))] if m), None)
@@ -265,8 +311,8 @@ def item_from_bibtex(kind, key, f):
     }
 
 
-def read_bibtex(text):
-    return [item_from_bibtex(*e) for e in parse_bibtex_entries(text)]
+def read_bibtex(text, errors=None):
+    return [item_from_bibtex(*e) for e in parse_bibtex_entries(text, errors)]
 
 
 # ------------------------------------------------------------------ RIS
@@ -306,7 +352,7 @@ def _item_from_ris(r):
         "abstract": latex_to_text(first("AB", "N2")),
         "year": int(year.group(0)) if year else None,
         "doi": clean_doi(first("DO")) or next((clean_doi(u) for u in urls if "doi.org" in u), None),
-        "arxiv_id": find_arxiv_id(*urls, first("AN"), first("M1"), first("ID")),
+        "arxiv_id": find_arxiv_id(*urls, first("DO"), first("AN"), first("M1"), first("ID")),
         "date_added": added.group(1) if added else None,
         "journal": latex_to_text(first("JO", "JF", "T2", "JA")),
         "tags": r.get("KW", []),
@@ -321,8 +367,8 @@ def format_of(text, suffix=""):
     return "ris" if re.search(r"^TY  - ", text, re.M) else "bibtex"
 
 
-def read_text(text, suffix=""):
-    return read_ris(text) if format_of(text, suffix) == "ris" else read_bibtex(text)
+def read_text(text, suffix="", errors=None):
+    return read_ris(text) if format_of(text, suffix) == "ris" else read_bibtex(text, errors)
 
 
 # ------------------------------------------------------------------ BibTeX export

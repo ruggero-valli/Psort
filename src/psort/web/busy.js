@@ -43,8 +43,9 @@ async function followJob(start) {
     if (j.state === "done") return j.result;
     if (j.state === "error") throw new Error(j.error);
     msg.textContent = j.stage + (j.total ? ` · ${j.done} / ${j.total}` : "") + "…";
-    bar.classList.toggle("hidden", !j.total);
-    bar.firstChild.style.width = j.total ? `${Math.round(100 * j.done / j.total)}%` : "0";
+    bar.classList.remove("hidden");
+    bar.classList.toggle("unknown", !j.total);          // no total yet (waiting for arXiv): a moving bar
+    bar.firstChild.style.width = j.total ? `${Math.round(100 * j.done / j.total)}%` : "";
     await new Promise((res) => setTimeout(res, 400));
   }
 }

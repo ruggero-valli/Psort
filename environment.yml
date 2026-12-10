@@ -14,6 +14,7 @@ dependencies:
   - gtk3
   - onnxruntime     # the language models, on the CPU
   - tokenizers
+  - truststore      # HTTPS checked against the system's certificates
   - onnx            # tests (and exporting the models)
   - pip
   - pip:

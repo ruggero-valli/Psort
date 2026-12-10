@@ -206,7 +206,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const r = await busy(`Reading ${f.name} and completing it from arXiv (can take a minute)…`,
                            () => followJob(() => upload(`/api/jobs/import?name=${encodeURIComponent(f.name)}`, f)));
       s.textContent = `${r.in_library} papers added from ${r.name}` +
-        (r.skipped_without_title ? `, ${r.skipped_without_title} entries without a title skipped` : "") + ".";
+        (r.skipped_without_title ? `, ${r.skipped_without_title} entries without a title skipped` : "") +
+        (r.unreadable?.length ? `, ${r.unreadable.length} entries could not be read (` +
+          r.unreadable.slice(0, 5).join("; ") + (r.unreadable.length > 5 ? "; …" : "") + ")" : "") + ".";
       load();
     } catch (err) { s.textContent = "⚠ " + err.message; }
     e.target.value = "";

@@ -129,10 +129,11 @@ def import_file(con, cfg, path=None, text=None, name=None, complete=True, progre
         text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     name = name or (Path(path).name if path else "bibliography")
     source = bibfiles.format_of(text, Path(name).suffix.lower())
-    items = bibfiles.read_ris(text) if source == "ris" else bibfiles.read_bibtex(text)
+    errors = []                                   # malformed entries: skipped, reported
+    items = bibfiles.read_ris(text) if source == "ris" else bibfiles.read_bibtex(text, errors)
     iid, arxiv_ids, skipped = import_items(con, items, source, name)
     report = {"import_id": iid, "name": name, "entries": len(items), "skipped_without_title": skipped,
-              "with_arxiv_id": len(set(arxiv_ids))}
+              "unreadable": [f"{key}: {msg}" for key, msg in errors], "with_arxiv_id": len(set(arxiv_ids))}
     if complete and arxiv_ids:
         report["completed_from_arxiv"], report["not_found_on_arxiv"] = complete_from_arxiv(
             con, cfg, arxiv_ids, progress)

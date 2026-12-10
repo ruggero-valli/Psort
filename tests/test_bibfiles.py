@@ -180,3 +180,31 @@ def test_import_uses_known_arxiv_paper_for_doi(con):
     imports.import_file(con, {}, text="@article{k, title={T}, doi={10.1000/KNOWN}}", name="a.bib", complete=False)
     assert con.execute("SELECT paper_id FROM library").fetchone()[0] == "2001.00001"
     assert db.get_paper(con, "doi:10.1000/known") is None
+
+
+def test_escaped_braces_and_zotero_symbols():
+    # Zotero writes literal braces as \{ \}: they do not open or close a field, even unpaired
+    (it,) = bibfiles.read_bibtex(r"""@article{liu2019,
+        title = {Geminga's {TeV} halo},
+        abstract = {a level of \{10\}-14 \{erg\} \{cm\}\}-2, kT {\textasciitilde} 0.8 keV, r {\textless} 22.5,
+                    costs \$5 and $x^2$},
+        year = {2019}}""")
+    assert it["title"] == "Geminga's TeV halo" and it["year"] == 2019
+    assert it["abstract"] == "a level of 10-14 erg cm-2, kT ∼ 0.8 keV, r < 22.5, costs $5 and $x^2$"
+
+
+def test_a_malformed_entry_is_skipped_and_reported():
+    text = "@article{bad, title = {unclosed\n@article{good, title = {Fine}}\n@misc{also, title = {Also fine}}"
+    with pytest.raises(bibfiles.BibTeXError):
+        bibfiles.read_bibtex(text)
+    errors = []
+    assert [it["title"] for it in bibfiles.read_bibtex(text, errors)] == ["Fine", "Also fine"]
+    assert errors == [("bad", "unbalanced '{' at line 1")]
+
+
+def test_arxiv_id_from_arxiv_doi_and_ads_bibcode():
+    items = bibfiles.read_bibtex("""
+        @misc{a, title = {A}, doi = {10.48550/arXiv.2510.23814}}
+        @article{b, title = {B}, url = {https://ui.adsabs.harvard.edu/abs/2025arXiv251012345B}}
+        @article{c, title = {C}, doi = {10.3847/1538-4357/ab0f9e}}""")
+    assert [it["arxiv_id"] for it in items] == ["2510.23814", "2510.12345", None]

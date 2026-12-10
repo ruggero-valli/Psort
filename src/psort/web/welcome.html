@@ -77,13 +77,18 @@ async function upload(url, file) {
 
 const added = [];
 
+/** ", 2 entries could not be read (key: reason; …)", or "". */
+const unreadable = (r) => r.unreadable?.length
+  ? `, ${r.unreadable.length} ${r.unreadable.length === 1 ? "entry" : "entries"} could not be read (` +
+    r.unreadable.slice(0, 5).join("; ") + (r.unreadable.length > 5 ? "; …" : "") + ")" : "";
+
 async function addBibliography(e) {
   const f = e.target.files[0], s = document.getElementById("importstatus");
   if (!f) return;
   try {
     const r = await busy(`Reading ${f.name} and completing it from arXiv (can take a minute)…`,
                          () => followJob(() => upload(`/api/jobs/import?name=${encodeURIComponent(f.name)}`, f)));
-    added.push(`${r.in_library} papers from ${r.name}`);
+    added.push(`${r.in_library} papers from ${r.name}` + unreadable(r));
     s.className = "hint ok";
     s.textContent = "✓ " + added.join("; ");
   } catch (err) {
@@ -111,8 +116,7 @@ async function start() {
       location.href = "/?list=" + res.list.id;
       return;
     }
-    say("No papers found in those announcements" + (res.warnings?.length ? ": " + res.warnings.join("; ") : "") +
-        ". Check your internet connection and the categories, then try again.");
+    say("No papers found in those announcements. Check the categories, then try again.");
   } catch (e) {
     say("⚠ " + e.message);
   }

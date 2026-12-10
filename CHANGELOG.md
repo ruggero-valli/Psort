@@ -3,7 +3,7 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
-## [Unreleased] — 0.2.0.dev0
+## [0.2.0] — 2026-12-10
 
 ### Added
 - **Settings → Appearance**: light or dark pages, or as the computer is set (the default).
@@ -22,6 +22,11 @@ the data format may still change (the database is migrated automatically, after 
   last paper you saw; papers you never reached leave no mark.
 - The `.deb` files are named by Ubuntu version (`…ubuntu-22.04_amd64.deb`), which Linux Mint, Pop!_OS and
   other derivatives also go by.
+
+### Fixed
+- The window remembers the position in each list and the skipped welcome page across restarts: its server
+  now keeps the same port (61209, or any free one if that is taken). The test mode (`app --test`) keeps its
+  own window storage.
 
 ### Removed
 - Psort in the browser: `psort serve`, `run.sh` and the browser launcher (`install-desktop.sh --browser`). The

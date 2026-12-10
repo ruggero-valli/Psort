@@ -1,4 +1,4 @@
-"""Zenith in its own window: the server runs in this process on a free localhost port, and a native web view
+"""Zenith in its own window: the server runs in this process on a localhost port, and a native web view
 (pywebview: WebKitGTK on Linux, WKWebView on macOS, WebView2 on Windows) shows its pages. Closing the main
 window ends Zenith.
 
@@ -54,13 +54,31 @@ class Api:
         return {"path": str(target)}
 
 
+# The same address on every start: what the pages keep in the window's storage (the position in each list, the
+# welcome page seen) belongs to the address, port included. Above Linux's range for outgoing connections.
+PORT = 61209
+
+
+def listen(port=PORT):
+    """A socket listening on localhost: on `port`, or on any free port if that one is taken (another Zenith)."""
+    sock = socket.socket()
+    if sys.platform != "win32":     # a port left by the previous run is free again at once (Windows: not needed,
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)    # and there it would share a port in use)
+    try:
+        sock.bind(("127.0.0.1", port))
+    except OSError:
+        sock.close()
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+    return sock
+
+
 def start_server():
-    """Start the server in a daemon thread on a free localhost port; return its base URL once it answers."""
+    """Start the server in a daemon thread on localhost; return its base URL once it answers."""
     import uvicorn
 
     from . import server
-    sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
+    sock = listen()
     port = sock.getsockname()[1]
     # log_config=None: uvicorn's default logging needs a console (there is none in a Windows GUI app).
     srv = uvicorn.Server(uvicorn.Config(server.app, log_config=None, access_log=False))
@@ -137,6 +155,8 @@ def run(debug=False, selftest_mode=False):
     import webview
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     base = start_server()
+    # the window's storage: test mode's own, as its list numbers are those of the copy
+    webview_dir = (paths.test_dir(folder) if os.environ.get("ZENITH_TEST") == "1" else folder) / "webview"
     print(f"server at {base}; pywebview {getattr(webview, '__version__', '?')}", flush=True)
     api = Api(base)
     window = webview.create_window("Zenith", base + "/", js_api=api, width=1200, height=900, min_size=(600, 400),
@@ -147,7 +167,7 @@ def run(debug=False, selftest_mode=False):
     icon = Path(__file__).with_name("web") / "logo.png" if sys.platform.startswith("linux") else None
     result = {"ok": False}
     webview.start(selftest if selftest_mode else None, (window, base, result) if selftest_mode else None,
-                  debug=debug, private_mode=False, storage_path=str(folder / "webview"), icon=icon and str(icon))
+                  debug=debug, private_mode=False, storage_path=str(webview_dir), icon=icon and str(icon))
     print("window closed", flush=True)
     if selftest_mode:
         SELFTEST_FILE.write_text(json.dumps(result, indent=1), encoding="utf-8")

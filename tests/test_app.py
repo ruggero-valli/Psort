@@ -68,3 +68,16 @@ def test_save_asks_where_and_writes_the_file(fake_webview, api, tmp_path):
 def test_save_cancelled_or_failed(fake_webview, api, tmp_path):
     assert api.save("/api/export/ratings.csv") is None                  # dialog cancelled: nothing written
     assert "error" in api.save("/api/nope")
+
+
+def test_the_server_keeps_its_port_unless_taken():
+    a = app.listen(0)                                 # some free port, standing in for app.PORT
+    port = a.getsockname()[1]
+    a.listen()
+    b = app.listen(port)                              # taken: another free port
+    assert b.getsockname()[1] not in (port, 0)
+    b.close()
+    a.close()
+    c = app.listen(port)                              # free again (right after the previous run): the same port
+    assert c.getsockname()[1] == port
+    c.close()

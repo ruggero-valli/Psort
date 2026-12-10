@@ -188,6 +188,21 @@ def test_stats(client):
     assert l["vote_pos"] == {"1": [pos[w.boring[0]]], "2": [pos[w.boring[1]]], "3": [pos[w.interesting[0]]]}
     assert l["voted"] == 4 and l["n"] == len(w.arxiv)
     assert s["totals"]["stars"] == 1 and s["totals"]["votes_by_value"] == {"1": 1, "2": 1, "3": 1}
+    # tiers 4, 3, 2, 1: six pairs, each right when the better paper sits higher (no exploration papers here)
+    order = sorted([(pos[w.interesting[1]], 4), (pos[w.interesting[0]], 3), (pos[w.boring[1]], 2), (pos[w.boring[0]], 1)])
+    right = sum(ta > tb for k, (_, ta) in enumerate(order) for _, tb in order[k + 1:])
+    assert (l["pairs"], l["pairs_right"]) == (6, right)
+    cats = {c["category"]: c for c in s["tastes"]["categories"]}
+    assert cats["astro-ph.SR"] == {"category": "astro-ph.SR", "rated": 2, "liked": 2, "stars": 1}
+    assert cats["astro-ph.CO"]["liked"] == 0
+    assert {"name": "Selma E. de Mink", "liked": 2, "stars": 1} in s["tastes"]["authors"]   # in both liked papers
+    assert s["time"]["views"] == 0
+
+
+def test_ranking_pairs_skip_exploration():
+    items = [{"position": 0, "paper_id": "a", "explore": 0}, {"position": 1, "paper_id": "b", "explore": 1},
+             {"position": 2, "paper_id": "c", "explore": 0}, {"position": 3, "paper_id": "d", "explore": 0}]
+    assert server.ranking_pairs(items, {"a": 1, "b": 4, "c": 3, "d": 3}) == (0, 2)   # a below c and d; b skipped
 
 
 @pytest.mark.parametrize("page", ["/", "/reading", "/history", "/stats", "/training", "/static/app.js", "/static/style.css"])

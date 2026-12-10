@@ -445,10 +445,11 @@ def stats():
                           "ORDER BY position", (L["id"],)).fetchall()
         viewed = c.execute("SELECT COUNT(DISTINCT position) FROM views WHERE list_id = ?",
                            (L["id"],)).fetchone()[0]
+        right, pairs = ranking_pairs(items, tier)
         lists.append({
             "id": L["id"], "created_at": L["created_at"], "date_from": L["date_from"],
             "date_to": L["date_to"], "model": L["model"], "n": len(items), "viewed": viewed,
-            "voted": len(tier),
+            "voted": len(tier), "pairs": pairs, "pairs_right": right,
             "star_pos": [r["position"] for r in items if tier.get(r["paper_id"]) == learn.STAR],
             "vote_pos": {v: [r["position"] for r in items if tier.get(r["paper_id"]) == v] for v in VOTES},
             "explore_votes": {v: sum(r["explore"] and tier.get(r["paper_id"]) == v for r in items)
@@ -466,7 +467,65 @@ def stats():
                                           for v in VOTES},
                        "papers": c.execute("SELECT COUNT(*) FROM papers WHERE origin = 'arxiv'").fetchone()[0],
                        "library": lib},
-            "votes_per_day": [{"date": d, "n": n} for d, n in per_day]}
+            "votes_per_day": [{"date": d, "n": n} for d, n in per_day],
+            "tastes": tastes(c, lab), "time": sorting_time(c)}
+
+
+def ranking_pairs(items, tier):
+    """(pairs in the right order, pairs): rated papers of a list in different tiers, the higher tier placed
+    first? Exploration papers are left out (their place is drawn at random)."""
+    rated = [(r["position"], tier[r["paper_id"]]) for r in items if not r["explore"] and r["paper_id"] in tier]
+    right = pairs = 0
+    for k, (pa, ta) in enumerate(rated):
+        for pb, tb in rated[k + 1:]:
+            if ta != tb:
+                pairs += 1
+                right += (pa < pb) == (ta > tb)
+    return right, pairs
+
+
+MAX_AUTHORS = 15                         # bigger collaborations say little about whom you like to read
+
+
+def tastes(c, lab):
+    """What you like: per primary category and per author, papers rated / liked (interesting or to read)
+    / to read. Authors: of liked papers with at most MAX_AUTHORS authors, by normalised name."""
+    tier = {}
+    for per_list in lab.values():
+        for pid, (t, _) in per_list.items():
+            tier[pid] = max(t, tier.get(pid, 0))
+    cats, names = {}, {}
+    rows = []
+    ids = list(tier)
+    for k in range(0, len(ids), 900):
+        part = ids[k:k + 900]
+        rows += c.execute(f"SELECT id, primary_category, authors FROM papers WHERE id IN ({','.join('?' * len(part))})",
+                          part).fetchall()
+    for r in rows:
+        t = tier[r["id"]]
+        cat = cats.setdefault(r["primary_category"] or "other", {"rated": 0, "liked": 0, "stars": 0})
+        cat["rated"] += 1
+        cat["liked"] += t >= 3
+        cat["stars"] += t == learn.STAR
+        au = json.loads(r["authors"] or "[]")
+        if t >= 3 and len(au) <= MAX_AUTHORS:
+            for a in au:
+                e = names.setdefault(authors.norm(a), {"name": a, "liked": 0, "stars": 0})
+                e["liked"] += 1
+                e["stars"] += t == learn.STAR
+    top = sorted((e for e in names.values() if e["liked"] >= 2), key=lambda e: (-e["liked"], -e["stars"]))
+    return {"categories": [{"category": k, **v} for k, v in sorted(cats.items(), key=lambda kv: -kv[1]["rated"])],
+            "authors": top[:10]}
+
+
+DWELL_CAP_MS = 120_000                    # a paper left on screen longer counts as two minutes
+
+
+def sorting_time(c):
+    """Seconds spent on papers: total (each view capped at DWELL_CAP_MS) and the median per view."""
+    d = [r[0] for r in c.execute("SELECT dwell_ms FROM views WHERE dwell_ms IS NOT NULL ORDER BY dwell_ms")]
+    return {"seconds": sum(min(x, DWELL_CAP_MS) for x in d) / 1000, "median_seconds": d[len(d) // 2] / 1000 if d else None,
+            "views": len(d)}
 
 
 # ---------------------------------------------------------------- training data

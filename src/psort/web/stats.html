@@ -24,7 +24,7 @@
   @media (prefers-color-scheme: dark) {
     .viz-root {
       --grid: #303030; --axis: #474747; --track: #2a2e34;
-      --v3: #6aabf1; --v2: #8f8f8f; --v1: #eb6263; --seq: #338ced;
+      --star: #c29200; --v3: #4f97e6; --v2: #8f8f8f; --v1: #eb6263; --seq: #338ced;
     }
   }
   .viz-root h3 { font-size: 17px; margin: 28px 0 2px; }
@@ -49,12 +49,19 @@
   .hit { fill: transparent; cursor: default; }
   .dot { pointer-events: none; }
   .dot.on { stroke: var(--text-primary); stroke-width: 1.5; fill-opacity: 1; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 0 0 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .seg:hover, .seg:focus { opacity: .8; outline: none; }
 </style>
 </head>
 <body>
 <div class="reading viz-root">
   <h2>Stats</h2>
   <div class="tiles" id="tiles"></div>
+  <h3>Is the ranking getting better?</h3>
+  <p class="sub">For every two papers you rated differently in a list, did the list put the one you liked more
+    higher? 50% is a coin toss, 100% a perfect order. Each dot is a list; hover it for details.</p>
+  <div id="accuracy"></div>
 
   <h3>Where did the papers you liked land?</h3>
   <p class="sub">One block per listing you sorted, one row per tier; position 1 is on the left. A good ranking puts every “to read” paper on the far left, then “interesting”, with “not for me” further right.
@@ -66,6 +73,13 @@
   <table class="data" id="table"></table>
   <div id="tablemore"></div>
 
+  <h3>What you like, by arXiv category</h3>
+  <p class="sub">Share of the papers you rated that you found interesting or marked to read (categories with at
+    least 10 rated papers).</p>
+  <div id="categories"></div>
+  <h3>Authors you like most</h3>
+  <p class="sub">Authors of the papers you found interesting or marked to read (papers with at most 15 authors).</p>
+  <div id="authors"></div>
   <h3>Your ratings</h3>
   <p class="sub" id="votesub"></p>
   <div id="votebars"></div>
@@ -152,12 +166,13 @@ function strips(lists, titles, maxN) {
 
 function table(lists, withHead) {
   const t = document.getElementById("table");
-  const head = ["Listing", "Papers", "Viewed", "Rated", "★", "Median ★ pos.", "Worst ★ pos.", "★ in top 10%", "★ in top 50", "Explore 👎 ～ 👍 ★", "Model"];
+  const head = ["Listing", "Papers", "Viewed", "Rated", "Right order", "★", "Median ★ pos.", "Worst ★ pos.", "★ in top 10%", "★ in top 50", "Explore 👎 ～ 👍 ★", "Model"];
   if (withHead) t.append(el("tr", {}, ...head.map((h) => el("th", {textContent: h}))));
   for (const l of lists) {
     const s = l.star_pos, n = l.n;
     const ev = [1, 2, 3, 4].map((v) => l.explore_votes[v]).join(" ");
-    const cells = [l.date_from === l.date_to ? l.date_from : `${l.date_from} – ${l.date_to}`, n, l.viewed, l.voted, s.length,
+    const cells = [l.date_from === l.date_to ? l.date_from : `${l.date_from} – ${l.date_to}`, n, l.viewed, l.voted,
+                   l.pairs ? pct(l.pairs_right / l.pairs) : "–", s.length,
                    s.length ? median(s) + 1 : "–", s.length ? Math.max(...s) + 1 : "–", s.length ? pct(s.filter((p) => p < n / 10).length / s.length) : "–",
                    s.length ? pct(s.filter((p) => p < 50).length / s.length) : "–", ev,
                    (l.model || "").replace(/T.*/, "")];
@@ -189,6 +204,148 @@ function voteBars(byValue, stars) {
   box.append(s);
 }
 
+const ACC_WINDOW = 3;                    // the trend line: mean of the last 3 lists, weighted by papers rated
+
+/** Share of rated pairs in the right order, list by list (oldest first), with a moving average. */
+function accuracyChart(lists) {
+  const box = document.getElementById("accuracy");
+  const pts = lists.filter((l) => l.pairs >= 10).map((l) => ({...l, acc: l.pairs_right / l.pairs,
+                                                               learned: !(l.model || "").includes("cold")}));
+  if (pts.length < 2) {
+    box.append(el("p", {className: "sub", textContent: "Rate papers in at least two lists to see this."}));
+    return null;
+  }
+  pts.forEach((p, k) => {
+    const w = pts.slice(Math.max(0, k - ACC_WINDOW + 1), k + 1);
+    p.avg = w.reduce((a, q) => a + q.acc * q.voted, 0) / w.reduce((a, q) => a + q.voted, 0);
+  });
+  const legend = el("div", {className: "legend"});
+  const key = (svg, text) => { const s = svgEl("svg", {width: 22, height: 12}); s.append(...svg); return el("span", {}, s, text); };
+  legend.append(key([svgEl("circle", {cx: 11, cy: 6, r: 4.5, fill: "var(--seq)"})], "a list ranked by the learned model"));
+  if (pts.some((p) => !p.learned))
+    legend.append(key([svgEl("circle", {cx: 11, cy: 6, r: 3.5, fill: "var(--surface-1)", stroke: "var(--seq)", "stroke-width": 2})],
+                      "ranked by your library only (before any ratings)"));
+  legend.append(key([svgEl("line", {x1: 1, x2: 21, y1: 6, y2: 6, stroke: "var(--seq)", "stroke-width": 2, "stroke-linecap": "round"})],
+                    `average of the last ${ACC_WINDOW} lists`));
+  box.append(legend);
+
+  const W = Math.min(box.clientWidth || 900, 900), H = 230, L = 44, R = 70, T = 12, B = 34;
+  const x = (k) => L + (pts.length === 1 ? 0.5 : k / (pts.length - 1)) * (W - L - R);
+  const y = (v) => T + (1 - v) * (H - T - B);
+  const s = svgEl("svg", {width: W, height: H, role: "img",
+    "aria-label": "share of rated pairs in the right order, per list: " + pts.map((p) => pct(p.acc)).join(", ")});
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    s.append(svgEl("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1}));
+    const t = svgEl("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end"});
+    t.textContent = pct(v);
+    s.append(t);
+  }
+  const coin = svgEl("text", {x: W - R + 6, y: y(0.5) + 4});
+  coin.textContent = "coin toss";
+  s.append(coin);
+  // dates under the first and last list, and between them where they fit
+  let last = -1e9;
+  pts.forEach((p, k) => {
+    if (x(k) - last < 70 && k !== pts.length - 1) return;
+    if (k === pts.length - 1 && x(k) - last < 70 && k > 0) s.lastChild.remove();
+    last = x(k);
+    const t = svgEl("text", {x: x(k), y: H - 12, "text-anchor": "middle"});
+    t.textContent = new Date(p.created_at).toLocaleDateString(undefined, {day: "numeric", month: "short"});
+    s.append(t);
+  });
+  s.append(svgEl("path", {d: pts.map((p, k) => `${k ? "L" : "M"}${x(k)},${y(p.avg)}`).join(""), fill: "none",
+                          stroke: "var(--seq)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+  const end = svgEl("text", {x: x(pts.length - 1) + 10, y: y(pts.at(-1).avg) + 4, style: "fill: var(--text-primary); font-weight: 600"});
+  end.textContent = pct(pts.at(-1).avg);
+  s.append(end);
+  pts.forEach((p, k) => {
+    const g = svgEl("g");
+    const hit = svgEl("circle", {cx: x(k), cy: y(p.acc), r: 12, class: "hit", tabindex: 0});
+    const ring = svgEl("circle", {cx: x(k), cy: y(p.acc), r: 6.5, fill: "var(--surface-1)"});
+    const dot = p.learned ? svgEl("circle", {cx: x(k), cy: y(p.acc), r: 4.5, fill: "var(--seq)", class: "dot"})
+                          : svgEl("circle", {cx: x(k), cy: y(p.acc), r: 3.5, fill: "var(--surface-1)", stroke: "var(--seq)", "stroke-width": 2, class: "dot"});
+    const days = p.date_from === p.date_to ? `listing ${p.date_from}` : `listings ${p.date_from} – ${p.date_to}`;
+    const lines = () => [el("div", {}, el("b", {textContent: pct(p.acc)}), ` of ${p.pairs.toLocaleString()} pairs in the right order`),
+                         el("div", {className: "t", textContent: `${days} · ${p.voted} papers rated`}),
+                         el("div", {className: "t", textContent: p.learned ? "ranked by the learned model" : "ranked by your library only"}),
+                         el("div", {className: "t", textContent: `average of the last ${ACC_WINDOW} lists: ${pct(p.avg)}`})];
+    g.addEventListener("pointermove", (e) => { dot.classList.add("on"); showTip(e, lines()); });
+    g.addEventListener("pointerleave", () => { dot.classList.remove("on"); hideTip(); });
+    hit.addEventListener("focus", () => { const r = hit.getBoundingClientRect(); showTip({clientX: r.right, clientY: r.bottom}, lines()); });
+    hit.addEventListener("blur", hideTip);
+    g.append(ring, dot, hit);
+    s.append(g);
+  });
+  box.append(s);
+  return pts;
+}
+
+/**
+ * Horizontal bars of two stacked parts (★ to read, 👍 interesting), one row per item:
+ * rows = [{label, note, star, interesting, end (text at the bar's end), tip (lines)}], max = value of the full width.
+ */
+function stackedBars(box, rows, max) {
+  const legend = el("div", {className: "legend"});
+  for (const [name, color] of [["★ to read", "var(--star)"], ["👍 interesting", "var(--v3)"]]) {
+    const s = svgEl("svg", {width: 12, height: 12});
+    s.append(svgEl("rect", {width: 12, height: 12, rx: 3, fill: color}));
+    legend.append(el("span", {}, s, name));
+  }
+  box.append(legend);
+  const W = Math.min(box.clientWidth || 700, 700), L = 210, R = 50, row = 26, h = 18;
+  const s = svgEl("svg", {width: W, height: row * rows.length + 4, role: "img",
+    "aria-label": rows.map((r) => `${r.label}: ${r.end}`).join("; ")});
+  const scale = (v) => v / max * (W - L - R);
+  rows.forEach((r, k) => {
+    const y = k * row + 4;
+    const lab = svgEl("text", {x: 0, y: y + 14, style: "fill: var(--text-primary)"});
+    lab.textContent = r.label;
+    if (r.note) { const n = svgEl("tspan", {dx: 6, style: "fill: var(--text-secondary)"}); n.textContent = r.note; lab.append(n); }
+    s.append(lab);
+    let x0 = L;
+    const parts = [[r.star, "var(--star)"], [r.interesting, "var(--v3)"]].filter(([v]) => v > 0);
+    parts.forEach(([v, color], j) => {
+      const w = Math.max(1, scale(v) - (j < parts.length - 1 ? 2 : 0));   // 2px surface gap between the parts
+      const rr = j === parts.length - 1 ? Math.min(4, w) : 0;            // rounded data end, square elsewhere
+      const seg = svgEl("path", {d: `M${x0},${y} h${w - rr} a${rr},${rr} 0 0 1 ${rr},${rr} v${h - 2 * rr} a${rr},${rr} 0 0 1 -${rr},${rr} h-${w - rr} z`,
+                                 fill: color, class: "seg", tabindex: 0});
+      seg.addEventListener("pointermove", (e) => showTip(e, r.tip()));
+      seg.addEventListener("pointerleave", hideTip);
+      seg.addEventListener("focus", () => { const b = seg.getBoundingClientRect(); showTip({clientX: b.right, clientY: b.bottom}, r.tip()); });
+      seg.addEventListener("blur", hideTip);
+      s.append(seg);
+      x0 += w + 2;
+    });
+    const val = svgEl("text", {x: L + scale(r.star + r.interesting) + 6, y: y + 14, style: "fill: var(--text-primary)"});
+    val.textContent = r.end;
+    s.append(val);
+  });
+  box.append(s);
+}
+
+function tastes(t) {
+  const cats = t.categories.filter((c) => c.rated >= 10).sort((a, b) => b.liked / b.rated - a.liked / a.rated);
+  const cbox = document.getElementById("categories");
+  if (!cats.length) cbox.append(el("p", {className: "sub", textContent: "Not enough ratings yet."}));
+  else stackedBars(cbox, cats.map((c) => ({
+    label: c.category, note: `(${c.rated} rated)`, star: c.stars / c.rated, interesting: (c.liked - c.stars) / c.rated,
+    end: pct(c.liked / c.rated),
+    tip: () => [el("div", {}, el("b", {textContent: pct(c.liked / c.rated)}), ` of ${c.rated} rated ${c.category} papers`),
+                el("div", {className: "t", textContent: `${c.stars} to read · ${c.liked - c.stars} interesting`})],
+  })), Math.max(...cats.map((c) => c.liked / c.rated)));
+  const abox = document.getElementById("authors");
+  if (!t.authors.length) abox.append(el("p", {className: "sub", textContent: "No author in two or more papers you liked yet."}));
+  else stackedBars(abox, t.authors.map((a) => ({
+    label: a.name, star: a.stars, interesting: a.liked - a.stars, end: String(a.liked),
+    tip: () => [el("div", {}, el("b", {textContent: a.liked}), ` papers you liked by ${a.name}`),
+                el("div", {className: "t", textContent: `${a.stars} to read · ${a.liked - a.stars} interesting`})],
+  })), Math.max(...t.authors.map((a) => a.liked)));
+}
+
+function duration(seconds) {
+  return seconds >= 3600 ? `${(seconds / 3600).toFixed(1)} h` : `${Math.round(seconds / 60)} min`;
+}
+
 const STRIPS_STEP = 5, ROWS_STEP = 20;   // lists shown at first, and added by each "show older"
 
 // Render lists[from, from+step) with `render`, then a "show older" button in #boxId for the next ones.
@@ -212,6 +369,12 @@ async function load() {
                tile("To read ★", T.stars.toLocaleString()),
                tile("Library", lib.toLocaleString(), Object.entries(T.library).map(([k, v]) => `${k} ${v}`).join(" · ")),
                tile("arXiv papers", T.papers.toLocaleString(), "fetched so far"));
+  const acc = accuracyChart(r.lists);
+  if (acc) tiles.prepend(tile("Ranking accuracy", pct(acc.at(-1).avg),
+                              `of pairs in the right order lately (first list: ${pct(acc[0].acc)})`));
+  if (r.time.views) tiles.append(tile("Time sorting", duration(r.time.seconds),
+                                      `about ${Math.round(r.time.median_seconds)} s per paper (median)`));
+  tastes(r.tastes);
 
   const recent = [...r.lists].reverse();
   if (recent.length) {

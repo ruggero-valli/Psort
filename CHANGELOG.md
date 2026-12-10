@@ -7,6 +7,9 @@ the data format may still change (the database is migrated automatically, after 
 
 ### Added
 - A **Home** link in the top bar of every page.
+- **Stats**: is the ranking getting better? The share of rated pairs each list put in the right order, list by
+  list, with its recent average (also as a tile and a table column); what you like by arXiv category; the
+  authors you like most; the time spent sorting.
 
 ### Changed
 - A list being prepared, an import or a retraining shows its progress on every page, also after moving to

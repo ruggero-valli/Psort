@@ -27,11 +27,21 @@ you can:
 Is the ranking getting better? This page shows where the papers of each tier ended up in each list you rated:
 if Psort works, the papers to read sit near the top and the "not for me" ones near the bottom.
 
+- **The tiles** at the top: the ranking accuracy of your latest lists (and of your first), your ratings, your
+  library, and the time you spent sorting (each paper counts at most two minutes).
+- **Is the ranking getting better?**: for every two papers you rated differently in a list, did the list put the
+  one you liked more higher? One dot per list (hollow: ranked by your library alone, before any ratings), and
+  the average of the last three lists, weighted by how many papers you rated in each. 50 % is a coin toss.
+  Exploring papers are left out: their place in the list is drawn at random.
 - **Where did the papers you liked land?**: the position (as a percentage of the list) of each paper you rated,
   by tier and by list. Hover over a dot for the paper.
 - **Per listing**: for each list, how many papers it had, how many you viewed and rated, and where the papers
   to read ended up (median and worst position, how many in the top 10 % and the top 50), and your ratings of
   the exploring papers.
+- **What you like, by arXiv category**: the share of the papers you rated in each category that you found
+  interesting or marked to read.
+- **Authors you like most**: authors of at least two papers you found interesting or marked to read, leaving
+  out papers by more than 15 authors (large collaborations).
 - **Your ratings** and **Model**: totals, and what the current model was trained on.
 
 ## Training data

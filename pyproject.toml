@@ -12,7 +12,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "src/psort/web/vendor/katex/LICENSE"]
 authors = [{ name = "Ruggero Valli" }]
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = [
     "numpy",
     "scipy",
@@ -23,6 +23,7 @@ dependencies = [
     "tokenizers",
     "pywebview>=5",                      # the app window (Linux also needs PyGObject + WebKitGTK)
     "tzdata; sys_platform == 'win32'",   # Windows has no time zone database (arXiv's schedule is New York time)
+    "tomli; python_version < '3.11'",    # tomllib before Python 3.11
 ]
 
 [project.optional-dependencies]
@@ -83,6 +84,7 @@ requires = [
     "onnxruntime",
     "tokenizers",
     "pywebview>=5",
+    "tomli; python_version < '3.11'",
 ]
 
 [tool.briefcase.app.psort.macOS]

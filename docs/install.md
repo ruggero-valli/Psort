@@ -7,7 +7,8 @@ Download the installer for your computer from the
 |---|---|
 | Mac with Apple Silicon (M1 or later), macOS 14 Sonoma or later | `Psort-<version>.dmg` |
 | Windows 10 or 11 | `Psort-<version>.msi` |
-| Ubuntu 24.04, Debian 13 or similar | `psort_<version>-1.ubuntu-noble_amd64.deb` |
+| Ubuntu 24.04, Linux Mint 22, Pop!_OS 24.04 | `psort_<version>-1.ubuntu-noble_amd64.deb` |
+| Ubuntu 22.04, Linux Mint 21, Pop!_OS 22.04 | `psort_<version>-1.ubuntu-jammy_amd64.deb` |
 
 Psort needs about 700 MB of disk: 250 MB for the app, 440 MB for its language models (downloaded the first
 time you open a list), and a few tens of MB for your data.
@@ -39,6 +40,9 @@ your computer warns you the first time. These are the steps to get past the warn
     ```bash
     sudo apt install ./psort_*.deb
     ```
+
+    Each `.deb` works only on its Ubuntu release (it uses that release's Python); `cat /etc/os-release` shows
+    which one you have. Other distributions can run Psort from its source code (see the README on GitHub).
 
     This also installs the libraries Psort needs (GTK and WebKitGTK). Start Psort from the applications menu,
     or with `psort` in a terminal.

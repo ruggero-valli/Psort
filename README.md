@@ -8,7 +8,7 @@ bibliography, so the papers worth reading move to the top of the list. Everythin
 
 ## Install
 
-Installers for Mac (Apple Silicon), Windows and Linux (.deb) are on the
+Installers for Mac (Apple Silicon), Windows and Linux (.deb for Ubuntu 24.04 and 22.04) are on the
 [releases page](https://github.com/ruggero-valli/Psort/releases/latest). They are not signed: the
 [install guide](https://ruggero-valli.github.io/Psort/install/) explains how to open Psort the first time.
 
@@ -20,7 +20,7 @@ mamba activate psort
 ./scripts/install-desktop.sh            # adds "Psort App" to the applications menu (--desktop: also on the Desktop)
 ```
 
-On Linux the window needs WebKitGTK: `sudo apt install gir1.2-webkit2-4.1` (`-4.0` on Ubuntu 22.04).
+On Linux the window needs WebKitGTK: `sudo apt install gir1.2-webkit2-4.1`.
 Start Psort from the menu, or with `./scripts/psort-app.sh`.
 
 ## How it works

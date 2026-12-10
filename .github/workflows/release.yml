@@ -1,4 +1,4 @@
-# Installers of Psort for Linux (.deb), macOS (.dmg, Apple Silicon) and Windows (.msi), built with Briefcase.
+# Installers of Psort for Linux (.deb for Ubuntu 24.04 and for 22.04), macOS (.dmg, Apple Silicon) and Windows (.msi), built with Briefcase.
 # Each is installed and started with --selftest (window, pages, libraries) before it is kept.
 #   - run by hand (Actions → Release → Run workflow): installers as workflow artifacts only
 #   - on a tag vX.Y.Z: also a DRAFT GitHub release with the installers and the CHANGELOG section;
@@ -16,13 +16,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # A .deb uses the system Python of its Ubuntu release: one package per release.
           - os: ubuntu-24.04
+            name: ubuntu-24.04
+            target: linux system
+            sign: ""
+          - os: ubuntu-22.04
+            name: ubuntu-22.04
             target: linux system
             sign: ""
           - os: macos-15
+            name: macOS
             target: macOS
             sign: --adhoc-sign
           - os: windows-latest
+            name: windows
             target: windows
             sign: --adhoc-sign
     runs-on: ${{ matrix.os }}
@@ -117,7 +125,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: psort-${{ runner.os }}
+          name: psort-${{ matrix.name }}
           path: dist/*
 
   release:

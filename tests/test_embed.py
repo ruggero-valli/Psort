@@ -40,7 +40,8 @@ def tiny_model(path):
          helper.make_tensor("axis1", TensorProto.INT64, [1], [1]),
          helper.make_tensor("axis2", TensorProto.INT64, [1], [2]),
          helper.make_tensor("zero", TensorProto.INT64, [], [0])])
-    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)]), path)
+    # IR 8, opset 17: the format of the published models, readable by every onnxruntime Psort supports
+    onnx.save(helper.make_model(graph, ir_version=8, opset_imports=[helper.make_opsetid("", 17)]), path)
 
 
 def tiny_tokenizer(path):

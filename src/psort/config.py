@@ -8,7 +8,11 @@ load() returns one dict: {section: {key: value}} plus
 import json
 import os
 import re
-import tomllib
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10 (the system Python of Ubuntu 22.04, used by its .deb)
+    import tomli as tomllib
 from pathlib import Path
 
 from . import paths

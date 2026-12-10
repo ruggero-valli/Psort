@@ -22,6 +22,11 @@ Psort downloads them from GitHub, the first time it needs them. If that fails (n
 says so; open the list again to retry. An interrupted download starts again from the beginning, and a damaged
 file is detected and downloaded again.
 
+## "Child process exited with code 100" when installing the .deb (Linux)
+
+The `.deb` is for another Ubuntu release than yours, so the software installer cannot find the libraries it
+needs. Download the `.deb` for your release: see [Install](install.md).
+
 ## The window is blank (Linux)
 
 Some graphics drivers (often NVIDIA) cannot show WebKitGTK windows. Psort already works around the most common

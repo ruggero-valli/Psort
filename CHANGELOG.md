@@ -3,7 +3,7 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
-## [Unreleased] — 0.1.3.dev0
+## [0.1.3] — 2026-12-10
 
 ### Changed
 - Questions and messages (restore a backup, delete a list, remove an import or stars) appear in Psort's own box,

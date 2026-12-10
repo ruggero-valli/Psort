@@ -160,6 +160,7 @@ tests/
 | P1 | Speed | int8 language models again (rejected in R3: §2.4 and §5): re-run `zenith-papers evaluate` with today's ratings; if the loss stays small, release `models-2` and re-embed |
 | P2 | Size | leave sympy (from onnxruntime), huggingface_hub and hf_xet (from tokenizers) out of the installers: unused, ~45 MB of the ~350 MB installed (Briefcase cleanup); the self-test must still pass |
 | P3 | Size | scikit-learn and SciPy (~180 MB installed) replaced by numpy: the logistic regression in `learn.fit`, `roc_auc_score` and `spearmanr` in `learn.evaluate`; same `zenith-papers evaluate` numbers before and after |
+| U1 | Mac: key beeps | on macOS a key the page does not `preventDefault` goes back to AppKit, which beeps (`noResponderFor:`). The vote keys 1–4 beep although they work (`vote` returns before `preventDefault` in `web/app.js`), and so does any key that does nothing. Fix: `preventDefault` for the vote keys; decide whether to silence the rest too (in the page, keeping Page Up/Down and Home/End scrolling, or natively in pywebview's Cocoa window); check on a Mac |
 | S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
 
 Development caveat: "Zenith App" runs this checkout's code on the real data, so opening it while editing runs

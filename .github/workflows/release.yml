@@ -91,6 +91,15 @@ jobs:
           briefcase package ${{ matrix.target }} ${{ matrix.sign }} --no-input
           ls -l dist
 
+      - name: Name the .deb by the Ubuntu version
+        if: matrix.deb
+        run: |
+          # Briefcase names it by codename (…ubuntu-jammy_amd64.deb); the version number (…ubuntu-22.04_amd64.deb)
+          # is also what Linux Mint, Pop!_OS and other derivatives are based on
+          for f in dist/*.deb; do
+            mv -v "$f" "$(echo "$f" | sed -E 's/ubuntu-[a-z]+_/${{ matrix.name }}_/')"
+          done
+
       - name: Install and self-test (.deb)
         if: matrix.deb
         run: |

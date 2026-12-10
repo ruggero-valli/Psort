@@ -12,6 +12,8 @@ the data format may still change (the database is migrated automatically, after 
   `~/Library/Application Support/Zenith` on macOS, `%LOCALAPPDATA%\Zenith` on Windows; backups are `.zenith`
   files. On its first start, Zenith moves Psort's data folder to its own and renames `psort.sqlite` to
   `zenith.sqlite`; backups made by Psort (`.psort`) can still be restored. Uninstall Psort itself as usual.
+- The `.deb` files are named by Ubuntu version (`…ubuntu-22.04_amd64.deb`), which Linux Mint, Pop!_OS and
+  other derivatives also go by.
 
 ### Added
 - User guide: **Command line** (every command and option) and **For developers** (running from the

@@ -7,9 +7,9 @@ Download the installer for your computer from the
 |---|---|
 | Mac with Apple Silicon (M1 or later), macOS 14 Sonoma or later | `Zenith-<version>.dmg` |
 | Windows 10 or 11 | `Zenith-<version>.msi` |
-| Ubuntu 26.04 | `zenith-papers_<version>-1.ubuntu-resolute_amd64.deb` |
-| Ubuntu 24.04, Linux Mint 22, Pop!_OS 24.04 | `zenith-papers_<version>-1.ubuntu-noble_amd64.deb` |
-| Ubuntu 22.04, Linux Mint 21, Pop!_OS 22.04 | `zenith-papers_<version>-1.ubuntu-jammy_amd64.deb` |
+| Ubuntu 26.04 | `zenith-papers_<version>-1.ubuntu-26.04_amd64.deb` |
+| Ubuntu 24.04, Linux Mint 22, Pop!_OS 24.04 | `zenith-papers_<version>-1.ubuntu-24.04_amd64.deb` |
+| Ubuntu 22.04, Linux Mint 21, Pop!_OS 22.04 | `zenith-papers_<version>-1.ubuntu-22.04_amd64.deb` |
 | Any other Linux (Debian, Fedora, Arch, …) | `Zenith-<version>-x86_64.flatpak` |
 
 Zenith needs about 700 MB of disk: 250 MB for the app, 440 MB for its language models (downloaded the first

@@ -1,4 +1,4 @@
-# Zenith
+# <img src="docs/logo.svg" width="44" alt="" align="top"> Zenith
 
 Zenith sorts each day's new arXiv astro-ph papers by how likely you are to want to read them, and shows them to
 you one at a time. You rate each paper with one key; Zenith learns from your ratings and from your own

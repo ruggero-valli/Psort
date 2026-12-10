@@ -96,6 +96,7 @@ def _rule(ok, message):
 
 # Checks beyond the type of the default.
 EXTRA_CHECKS = {
+    ("app", "theme"): _rule(lambda v: v in ("system", "light", "dark"), "app.theme: system, light or dark"),
     ("arxiv", "categories"): _check_categories,
     ("arxiv", "delay_seconds"): _rule(lambda v: v >= 3, "arXiv asks for at least 3 s between requests"),
     ("learning", "half_life_long_days"): _rule(lambda v: v > 0, "a half-life must be positive"),

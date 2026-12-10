@@ -197,6 +197,12 @@ def test_stats(client):
     assert cats["astro-ph.CO"]["liked"] == 0
     assert {"name": "Selma E. de Mink", "liked": 2, "stars": 1} in s["tastes"]["authors"]   # in both liked papers
     assert s["time"]["views"] == 0
+    assert l["viewed_to"] == 0                                 # nothing shown yet
+    for k in (0, 1, 4):                                        # went as far as position 4 (the fifth paper)
+        client.post("/api/view", json={"list_id": L["list"]["id"], "paper_id": L["items"][k]["id"],
+                                       "position": k, "dwell_ms": 500})
+    (l,) = client.get("/api/stats").json()["lists"]
+    assert (l["viewed"], l["viewed_to"]) == (3, 5)
 
 
 def test_ranking_pairs_skip_exploration():
@@ -365,3 +371,12 @@ def test_update_check(client, monkeypatch):
     assert client.get("/api/update").json()["newer"] == {"version": "9.0.0", "url": "u"}
     client.put("/api/settings", json={"app": {"check_updates": False}})
     assert client.get("/api/update").json()["newer"] is None
+
+
+def test_theme_is_set_in_every_page(client):
+    pages = ["/", "/reading", "/history", "/stats", "/training", "/settings", "/welcome"]
+    assert all('<html data-theme="system" lang="en">' in client.get(p).text for p in pages)
+    assert client.put("/api/settings", json={"app": {"theme": "dark"}}).json()["values"]["app"]["theme"] == "dark"
+    assert '<html data-theme="dark"' in client.get("/stats").text
+    r = client.put("/api/settings", json={"app": {"theme": "pink"}})
+    assert r.status_code == 400 and "system, light or dark" in r.json()["detail"]

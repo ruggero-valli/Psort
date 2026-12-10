@@ -10,7 +10,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -443,12 +443,13 @@ def stats():
             continue
         items = c.execute("SELECT paper_id, position, explore FROM list_items WHERE list_id = ? "
                           "ORDER BY position", (L["id"],)).fetchall()
-        viewed = c.execute("SELECT COUNT(DISTINCT position) FROM views WHERE list_id = ?",
-                           (L["id"],)).fetchone()[0]
+        viewed, last = c.execute("SELECT COUNT(DISTINCT position), MAX(position) FROM views WHERE list_id = ?",
+                                 (L["id"],)).fetchone()
         right, pairs = ranking_pairs(items, tier)
         lists.append({
             "id": L["id"], "created_at": L["created_at"], "date_from": L["date_from"],
             "date_to": L["date_to"], "model": L["model"], "n": len(items), "viewed": viewed,
+            "viewed_to": 0 if last is None else last + 1,         # positions 0 .. viewed_to - 1 were reached
             "voted": len(tier), "pairs": pairs, "pairs_right": right,
             "star_pos": [r["position"] for r in items if tier.get(r["paper_id"]) == learn.STAR],
             "vote_pos": {v: [r["position"] for r in items if tier.get(r["paper_id"]) == v] for v in VOTES},
@@ -798,39 +799,45 @@ def export_ratings():
 
 # ---------------------------------------------------------------- static
 
+def page(name):
+    """A page, with the chosen colours (light, dark or the system's) set before anything is drawn."""
+    html = (WEB / f"{name}.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("<html", f'<html data-theme="{CFG["app"]["theme"]}"', 1))
+
+
 @app.get("/")
 def index():
-    return FileResponse(WEB / "index.html")
+    return page("index")
 
 
 @app.get("/reading")
 def reading_page():
-    return FileResponse(WEB / "reading.html")
+    return page("reading")
 
 
 @app.get("/history")
 def history_page():
-    return FileResponse(WEB / "history.html")
+    return page("history")
 
 
 @app.get("/stats")
 def stats_page():
-    return FileResponse(WEB / "stats.html")
+    return page("stats")
 
 
 @app.get("/training")
 def training_page():
-    return FileResponse(WEB / "training.html")
+    return page("training")
 
 
 @app.get("/settings")
 def settings_page():
-    return FileResponse(WEB / "settings.html")
+    return page("settings")
 
 
 @app.get("/welcome")
 def welcome_page():
-    return FileResponse(WEB / "welcome.html")
+    return page("welcome")
 
 
 app.mount("/static", StaticFiles(directory=WEB), name="static")

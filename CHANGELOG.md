@@ -5,6 +5,12 @@ the data format may still change (the database is migrated automatically, after 
 
 ## [Unreleased] — 0.2.0.dev0
 
+### Added
+- **Settings → Appearance**: light or dark pages, or as the computer is set (the default).
+- User guide: **Command line** (every command and option) and **For developers** (running from the
+  repository, tests, the language models, installers).
+- `zenith-papers app --test` (and `--reset-test`): the window on a copy of the data.
+
 ### Changed
 - **Psort is now Zenith.** The app is called Zenith; its command and Linux package are `zenith-papers`
   (`zenith` alone is a system monitor's), the Flatpak is `com.ruggerovalli.zenith-papers`, and the repository
@@ -12,13 +18,10 @@ the data format may still change (the database is migrated automatically, after 
   `~/Library/Application Support/Zenith` on macOS, `%LOCALAPPDATA%\Zenith` on Windows; backups are `.zenith`
   files. On its first start, Zenith moves Psort's data folder to its own and renames `psort.sqlite` to
   `zenith.sqlite`; backups made by Psort (`.psort`) can still be restored. Uninstall Psort itself as usual.
+- **Stats → Where did the papers you liked land?**: every listing spans the same width, from position 1 to the
+  last paper you saw; papers you never reached leave no mark.
 - The `.deb` files are named by Ubuntu version (`…ubuntu-22.04_amd64.deb`), which Linux Mint, Pop!_OS and
   other derivatives also go by.
-
-### Added
-- User guide: **Command line** (every command and option) and **For developers** (running from the
-  repository, tests, the language models, installers).
-- `zenith-papers app --test` (and `--reset-test`): the window on a copy of the data.
 
 ### Removed
 - Psort in the browser: `psort serve`, `run.sh` and the browser launcher (`install-desktop.sh --browser`). The

@@ -157,11 +157,9 @@ tests/
 |---|---|---|
 | R7 ◐ | First release | 0.1.3 published (all six installers self-tested; tried by hand on Linux, Mac and Windows); left: 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
-| U1 | Appearance | a light / dark / system switch on the Settings page (now the pages follow the system's setting); dark chart colours stay validated (dataviz checks) |
 | P1 | Speed | int8 language models again (rejected in R3: §2.4 and §5): re-run `zenith-papers evaluate` with today's ratings; if the loss stays small, release `models-2` and re-embed |
 | P2 | Size | leave sympy (from onnxruntime), huggingface_hub and hf_xet (from tokenizers) out of the installers: unused, ~45 MB of the ~350 MB installed (Briefcase cleanup); the self-test must still pass |
 | P3 | Size | scikit-learn and SciPy (~180 MB installed) replaced by numpy: the logistic regression in `learn.fit`, `roc_auc_score` and `spearmanr` in `learn.evaluate`; same `zenith-papers evaluate` numbers before and after |
-| S1 | Stats: where the papers landed | every listing the same width; only the viewed part of each list (papers never shown leave no mark) |
 | S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
 
 Development caveat: "Zenith App" runs this checkout's code on the real data, so opening it while editing runs

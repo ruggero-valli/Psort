@@ -33,8 +33,9 @@ if Zenith works, the papers to read sit near the top and the "not for me" ones n
   one you liked more higher? One dot per list (hollow: ranked by your library alone, before any ratings), and
   the average of the last three lists, weighted by how many papers you rated in each. 50 % is a coin toss.
   Exploring papers are left out: their place in the list is drawn at random.
-- **Where did the papers you liked land?**: the position (as a percentage of the list) of each paper you rated,
-  by tier and by list. Hover over a dot for the paper.
+- **Where did the papers you liked land?**: the position of each paper you rated, by tier and by list. Each list
+  spans the same width, from position 1 to the last paper you saw: papers you never reached leave no mark.
+  Hover over a dot for the paper.
 - **Per listing**: for each list, how many papers it had, how many you viewed and rated, and where the papers
   to read ended up (median and worst position, how many in the top 10 % and the top 50), and your ratings of
   the exploring papers.
@@ -62,6 +63,7 @@ What the ranking learns from, and your data.
 
 Saved as soon as you change them; they travel with your backups.
 
+- **Appearance**: light or dark pages, or as the computer is set (the default).
 - **arXiv categories**: as on the [welcome page](first-start.md#1-your-fields). Applies from the next list.
 - **Language models**: use SPECTER2 as well as bge (see [How Zenith learns](learning.md#the-language-models)).
 - **Ranking and learning**:

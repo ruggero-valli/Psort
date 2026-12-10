@@ -13,8 +13,15 @@
   --title-h: 118px;
   --foot: 104px;
 }
+/* data-theme: "light", "dark" or "system" (Settings → Appearance); the dark colours appear twice for that */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17191c; --fg: #e4e6e9; --muted: #9aa1a9; --accent: #7fa7ec;
+  --line: #2c3036; --chip: #252a31; --good: #6cc08e; --bad: #e08a74;
+}
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #17191c; --fg: #e4e6e9; --muted: #9aa1a9; --accent: #7fa7ec;
+  :root:not([data-theme="light"]) { --bg: #17191c; --fg: #e4e6e9; --muted: #9aa1a9; --accent: #7fa7ec;
           --line: #2c3036; --chip: #252a31; --good: #6cc08e; --bad: #e08a74; }
 }
 

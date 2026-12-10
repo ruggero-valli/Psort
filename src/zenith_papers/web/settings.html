@@ -14,6 +14,14 @@
   <h2>Settings</h2>
   <p class="hint">Settings are saved as soon as you change them, and travel with your backups.</p>
 
+  <h3 class="section">Appearance</h3>
+  <div class="actions" id="theme">
+    <label><input type="radio" name="theme" value="system"> as the computer</label>
+    <label><input type="radio" name="theme" value="light"> light</label>
+    <label><input type="radio" name="theme" value="dark"> dark</label>
+    <span class="hint" id="themestatus"></span>
+  </div>
+
   <h3 class="section">arXiv categories</h3>
   <p class="hint">Zenith fetches and lists the papers in these categories, including papers cross-listed to them
     from elsewhere. A change applies from the next list you open.</p>
@@ -113,6 +121,7 @@ async function load() {
   document.getElementById("categories").replaceChildren(picker.node);
   document.getElementById("specter2").checked = S.values.embedding.specter2;
   document.getElementById("updates").checked = S.values.app.check_updates;
+  document.querySelector(`input[name=theme][value=${S.values.app.theme}]`).checked = true;
   document.getElementById("version").textContent = S.version;
   document.getElementById("datadir").textContent = S.data_dir;
   document.getElementById("modelsdir").textContent = S.models_dir;
@@ -128,6 +137,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("specter2").onchange = (e) => save({embedding: {specter2: e.target.checked}}, "modelstatus",
     e.target.checked ? "SPECTER2 on: used from the next list (downloaded then if needed)."
                      : "SPECTER2 off: the next list uses bge alone.");
+  for (const r of document.querySelectorAll("input[name=theme]"))
+    r.onchange = async () => {
+      document.documentElement.dataset.theme = r.value;         // at once; the other pages when next opened
+      await save({app: {theme: r.value}}, "themestatus");
+    };
   document.getElementById("updates").onchange = (e) => save({app: {check_updates: e.target.checked}}, "updstatus");
   document.getElementById("reset").onclick = async () => {
     const changes = {};

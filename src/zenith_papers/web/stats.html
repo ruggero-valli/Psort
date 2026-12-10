@@ -21,8 +21,12 @@
     --v3: #1757ac; --v2: #9c9c9c; --v1: #c9302f;
     --seq: #257de0;
   }
+  :root[data-theme="dark"] .viz-root {
+    --grid: #303030; --axis: #474747; --track: #2a2e34;
+    --star: #c29200; --v3: #4f97e6; --v2: #8f8f8f; --v1: #eb6263; --seq: #338ced;
+  }
   @media (prefers-color-scheme: dark) {
-    .viz-root {
+    :root:not([data-theme="light"]) .viz-root {
       --grid: #303030; --axis: #474747; --track: #2a2e34;
       --star: #c29200; --v3: #4f97e6; --v2: #8f8f8f; --v1: #eb6263; --seq: #338ced;
     }
@@ -65,7 +69,8 @@
 
   <h3>Where did the papers you liked land?</h3>
   <p class="sub">One block per listing you sorted, one row per tier; position 1 is on the left. A good ranking puts every “to read” paper on the far left, then “interesting”, with “not for me” further right.
-    The darker part of each track is the part you viewed. Hover a dot for the paper.</p>
+    Each block spans the part of the listing you went through, from position 1 to the last paper you saw, so
+    papers you never reached leave no mark. Hover a dot for the paper.</p>
   <div id="strips"></div>
 
   <h3>Per listing</h3>
@@ -113,14 +118,16 @@ function tile(label, value, note) {
             el("div", {className: "value", textContent: value}), note ? el("div", {className: "note", textContent: note}) : null);
 }
 
-function strips(lists, titles, maxN) {
+function strips(lists, titles) {
   const box = document.getElementById("strips");
   const W = box.clientWidth || 900, L = 150, R = 16, lane = 18, top = 30;
-  const x = (pos) => L + (pos + 0.5) / maxN * (W - L - R);
   for (const l of lists) {
+    const end = l.viewed_to || l.n;                // the part of the listing you went through
+    const x = (pos) => L + 6 + (end > 1 ? pos / (end - 1) : 0.5) * (W - L - R - 12);   // same span for every listing
+    const shown = (S) => S.get(l).filter((p) => p < end);
     const H = top + lane * SERIES.length + 22;
     const s = svgEl("svg", {width: W, height: H, role: "img",
-      "aria-label": `listing ${l.date_from} to ${l.date_to}: ` + SERIES.map((S) => `${S.get(l).length} ${S.name.slice(2)}`).join(", ")});
+      "aria-label": `listing ${l.date_from} to ${l.date_to}, positions 1 to ${end}: ` + SERIES.map((S) => `${shown(S).length} ${S.name.slice(2)}`).join(", ")});
     const t1 = svgEl("text", {x: 0, y: 16, class: "title"});
     t1.textContent = l.date_from === l.date_to ? l.date_from : `${l.date_from} – ${l.date_to}`;
     const t2 = svgEl("tspan", {class: "", dx: 10});
@@ -131,11 +138,10 @@ function strips(lists, titles, maxN) {
     SERIES.forEach((S, k) => {
       const y = top + lane * k + lane / 2;
       const lab = svgEl("text", {x: 0, y: y + 4});
-      lab.textContent = `${S.name} (${S.get(l).length})`;
+      lab.textContent = `${S.name} (${shown(S).length})`;
       s.append(lab);
-      s.append(svgEl("line", {x1: x(0) - 4, x2: x(l.n - 1) + 4, y1: y, y2: y, stroke: "var(--track)", "stroke-width": 4, "stroke-linecap": "round"}));
-      if (l.viewed) s.append(svgEl("line", {x1: x(0) - 4, x2: x(Math.min(l.viewed, l.n) - 1) + 4, y1: y, y2: y, stroke: "var(--axis)", "stroke-width": 4, "stroke-linecap": "round"}));
-      for (const p of S.get(l)) {
+      s.append(svgEl("line", {x1: x(0) - 4, x2: x(end - 1) + 4, y1: y, y2: y, stroke: "var(--track)", "stroke-width": 4, "stroke-linecap": "round"}));
+      for (const p of shown(S)) {
         const g = svgEl("g");
         const hit = svgEl("circle", {cx: x(p), cy: y, r: 9, class: "hit", tabindex: 0});
         const dot = svgEl("circle", {cx: x(p), cy: y, r: 4.5, fill: S.color, "fill-opacity": 0.75, class: "dot"});
@@ -150,10 +156,10 @@ function strips(lists, titles, maxN) {
         s.append(g);
       }
     });
-    // position axis: 1, 10, 50, 100, ... n
+    // position axis: 1, 10, 50, 100, ... up to the last position reached
     const ay = top + lane * SERIES.length + 12;
     let last = -1e9;
-    for (const p of [1, 10, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1500].filter((p) => p < l.n).concat([l.n])) {
+    for (const p of [1, 10, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1500].filter((p) => x(end - 1) - x(p - 1) >= 34).concat([end])) {
       if (x(p - 1) - last < 34) continue;       // keep tick labels apart
       last = x(p - 1);
       const tx = svgEl("text", {x: x(p - 1), y: ay + 2, "text-anchor": "middle"});
@@ -378,7 +384,6 @@ async function load() {
 
   const recent = [...r.lists].reverse();
   if (recent.length) {
-    const maxN = Math.max(...recent.map((l) => l.n));
     await showMore(recent, 0, STRIPS_STEP, "strips", async (part) => {
       // titles for the tooltips: one request per list
       const titles = {};
@@ -386,7 +391,7 @@ async function load() {
         const d = await (await fetch(`/api/lists/${l.id}`)).json();
         titles[l.id] = Object.fromEntries(d.items.map((p) => [p.position, p.title]));
       }));
-      strips(part, titles, maxN);
+      strips(part, titles);
     });
     await showMore(recent, 0, ROWS_STEP, "tablemore", async (part, from) => table(part, from === 0));
   }

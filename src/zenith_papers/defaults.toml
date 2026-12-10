@@ -4,6 +4,8 @@
 [app]
 # Look for a newer Zenith on GitHub when the start screen opens (at most once a day).
 check_updates = true
+# Colours of the pages: "system" (as the computer is set), "light" or "dark".
+theme = "system"
 
 [arxiv]
 # Papers are fetched and listed if ANY of their categories matches (so cross-listings are included).

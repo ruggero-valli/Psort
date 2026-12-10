@@ -400,7 +400,9 @@ def train(con, path, cfg=None, log=print):
     t0 = time.time()
     fz = Featurizer(con, votes=vote_targets(con, lab), half_life_days=s["half_life_long_days"], models=models)
     ids = sorted({p[0] for p in pairs} | {p[1] for p in pairs})
-    sample = [r[0] for r in con.execute("SELECT id FROM papers WHERE origin = 'arxiv' ORDER BY id LIMIT 3000")]
+    embedded = " ".join("AND id IN (SELECT paper_id FROM embeddings WHERE model = ?)" for _ in models)
+    sample = [r[0] for r in con.execute(           # papers fetched but never shown have no embeddings
+        f"SELECT id FROM papers WHERE origin = 'arxiv' {embedded} ORDER BY id LIMIT 3000", models)]
     scaler = Scaler(fz(sample), fz.n_scalar)
     index = {pid: i for i, pid in enumerate(ids)}
     Xd = _design(scaler(fz(ids)), index, pairs)

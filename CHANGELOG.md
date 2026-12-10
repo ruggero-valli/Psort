@@ -11,6 +11,10 @@ the data format may still change (the database is migrated automatically, after 
 - The installers name their system: `Zenith-<version>-macOS.dmg`, `Zenith-<version>-Windows.msi`,
   `Zenith-<version>-Linux-x86_64.flatpak` (0.2.0's files were renamed the same way).
 
+### Fixed
+- Training ("Retrain now", or after new ratings) stopped with "AssertionError: missing embeddings" when the
+  database held arXiv papers fetched but never shown in a list (e.g. the margin around a date range).
+
 ## [0.2.0] — 2026-12-10
 
 ### Added

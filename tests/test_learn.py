@@ -121,6 +121,14 @@ def test_train_and_score(world, tmp_path):
     assert meta["signature"] == learn.training_signature(world.con)
 
 
+def test_train_ignores_papers_without_embeddings(world, tmp_path):
+    """Papers fetched but never shown in a list have no embeddings: training works without them."""
+    lid = make_list(world.con, world.arxiv)
+    rate_world(world, lid)
+    world.con.execute("INSERT INTO papers (id, title, authors, origin, fetched_at) VALUES ('0000.00001', 'T', '[]', 'arxiv', 'x')")
+    assert learn.train(world.con, tmp_path / "m.npz", log=lambda *a: None) is not None
+
+
 def test_signature_changes_with_any_label(world):
     lid = make_list(world.con, world.arxiv)
     sigs = [learn.training_signature(world.con)]

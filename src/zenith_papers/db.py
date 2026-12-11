@@ -160,7 +160,7 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Relative votes (1 much lower .. 5 much higher) -> tiers (1 not for me, 2 neutral, 3 interesting).
 # In the votes cast before the change, no paper voted 1 or 2 was ever starred; 3 and 4/5 were.
@@ -230,6 +230,10 @@ def _migrate(con, path, version):
             for why in whys.values():
                 why.pop("topics", None)
             con.execute("UPDATE list_meta SET value = ? WHERE list_id = ?", (json.dumps(whys, ensure_ascii=False), lid))
+    if version < 5:
+        # The embeddings were computed with the float models (release models-1); the int8 models (models-2)
+        # give slightly different vectors. They are recomputed as needed (new list, retraining).
+        con.execute("DELETE FROM embeddings")
     con.executescript(SCHEMA)
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     con.commit()

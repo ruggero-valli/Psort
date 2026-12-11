@@ -1,11 +1,13 @@
 """Text embeddings, cached in the `embeddings` table (float16).
 
-Models (exported to ONNX by scripts/export_onnx.py, run with onnxruntime on the CPU; no torch):
+Models (exported to ONNX by scripts/export_onnx.py, weights quantized to int8 by scripts/quantize_models.py, run
+with onnxruntime on the CPU; no torch):
   specter2 — allenai/specter2_base + "proximity" adapter. Paper <-> paper similarity
              (trained on citations). Input: title [SEP] abstract. CLS token, 768-d.
   bge      — BAAI/bge-base-en-v1.5. Short query <-> paper retrieval (search, keywords).
              Queries get bge's retrieval instruction prefix. CLS token, 768-d, L2-normalised.
-The model files are downloaded once into paths.models_dir() (MODEL_FILES: URL, size, SHA-256).
+The model files are downloaded once into paths.models_dir() (MODEL_FILES: URL, size, SHA-256). Embeddings of
+other model files differ: new model files come with a database migration that deletes the stored embeddings.
 """
 import hashlib
 import time
@@ -25,15 +27,15 @@ def active_models(cfg=None):
     return MODELS if use_specter else ("bge",)
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 MAX_TOKENS = 512
-RELEASE = "https://github.com/ruggero-valli/Zenith/releases/download/models-1"
+RELEASE = "https://github.com/ruggero-valli/Zenith/releases/download/models-2"
 # {model: {file: (size in bytes, sha256)}}; the files are RELEASE/<model>-<file> (scripts/export_onnx.py)
 MODEL_FILES = {
     "specter2": {
-        "model.onnx": (221102423, "e4ae8bf7f1ffd062c613cd9ee310d1e74a948ab753adae5c80686aafc26b9bbb"),
+        "model.onnx": (135383366, "977c8e36252bb7fec5104a379319c13e9739abfd047a56dc3a7f8dc88d24c05c"),
         "tokenizer.json": (716830, "fcd3fffca5d8fcc0d5863406f5f491293c1e4658ed503f424a30324b70533c0d"),
     },
     "bge": {
-        "model.onnx": (218178283, "bddbcbc806a33a2ae320eff370a68b8ed0ddbdfb21fa465e452ff10ea866556d"),
+        "model.onnx": (133409683, "bb9579ea374377b9bcc3e39753935e39eb3d5b0b19df464bf3f64a7280a11079"),
         "tokenizer.json": (711396, "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"),
     },
 }

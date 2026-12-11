@@ -112,6 +112,19 @@ def test_migration_from_schema2(tmp_path):
     assert db.keywords(con) == []
 
 
+def test_migration_from_schema4_drops_the_float_embeddings(tmp_path):
+    path = tmp_path / "old.sqlite"
+    con = db.connect(path)
+    db.upsert_paper(con, {"id": "2401.00001", "title": "T", "authors": ["A"], "origin": "arxiv"})
+    con.execute("INSERT INTO embeddings VALUES ('2401.00001', 'bge', x'00')")
+    con.executescript("PRAGMA user_version = 4;")
+    con.close()
+    con = db.connect(path)
+    assert con.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0] == 0      # recomputed with the int8 models
+    assert con.execute("SELECT COUNT(*) FROM papers").fetchone()[0] == 1
+    assert (tmp_path / "old.sqlite.schema4.bak").exists()
+
+
 def test_keywords_are_cleaned(con):
     assert db.set_keywords(con, [" Be  stars ", "", "be stars", "common envelope", "\t"]) == ["Be stars", "common envelope"]
     assert db.keywords(con) == ["Be stars", "common envelope"]

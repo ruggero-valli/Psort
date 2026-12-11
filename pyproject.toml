@@ -62,7 +62,7 @@ pythonpath = ["src"]
 [tool.briefcase]
 project_name = "Zenith"
 bundle = "io.github.ruggero-valli"
-version = "0.2.0"
+version = "0.3.0"
 url = "https://github.com/ruggero-valli/Zenith"
 license = "MIT"
 license-files = ["LICENSE"]

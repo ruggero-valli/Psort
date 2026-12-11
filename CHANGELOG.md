@@ -3,9 +3,14 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
-## [Unreleased]
+## [0.3.0] — 2026-12-11
 
 ### Changed
+- **Faster language models**: their weights are now int8 numbers instead of floating point (release
+  `models-2`). New papers are embedded about twice as fast (a day's list: ~20 s instead of ~45 s) and the
+  download is smaller (about 270 MB for both models instead of 440 MB, 135 MB without SPECTER2). The ranking is
+  very slightly less accurate (1–2 points on the evaluation metrics). After the update, Zenith downloads the new models once and computes the embeddings of your library
+  and lists again (a few minutes, with progress, the next time you open a list or retrain).
 - **New logo**: a Z of stars, brighter the higher they stand, up to the gold star at the top. It is the app
   icon and the logo in the window and the user guide; the README shows it as the Z of the name "Zenith".
 - The installers name their system: `Zenith-<version>-macOS.dmg`, `Zenith-<version>-Windows.msi`,

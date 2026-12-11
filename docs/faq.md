@@ -2,7 +2,7 @@
 
 ## The first list takes a long time
 
-The first time, Zenith downloads its language models (about 440 MB) and reads every paper once, including
+The first time, Zenith downloads its language models (about 270 MB) and reads every paper once, including
 your library: a few minutes, with progress at the top of the window. After that, a day's list takes well
 under a minute. To make it faster, switch off SPECTER2 in [Settings](pages.md#settings) (but see
 [the language models](learning.md#the-language-models)).

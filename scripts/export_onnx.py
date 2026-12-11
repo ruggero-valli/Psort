@@ -6,12 +6,10 @@ Writes OUT_DIR/<model>/model.onnx (input_ids, attention_mask -> the CLS vector, 
   specter2: allenai/specter2_base with the "proximity" adapter active (the adapter is part of the graph)
   bge:      BAAI/bge-base-en-v1.5 (Zenith L2-normalises the vector itself)
 The weights are stored as float16 and cast to float32 when the model is loaded (ONNX Runtime folds the
-casts): half the download (~220 MB per model), computation in float32, the same embeddings as the
-original models (cosine 1.00000 to the torch ones on 300 papers). int8 quantization was tried and rejected:
-slightly worse on every `zenith-papers evaluate` metric (PLAN.md §9.9).
+casts): computation in float32, the same embeddings as the original models (cosine 1.00000 to the torch ones
+on 300 papers). Zenith ships them quantized to int8 by scripts/quantize_models.py (PLAN.md §2.4).
 Zenith itself runs them with onnxruntime + tokenizers (src/zenith_papers/embed.py), without torch.
-Then: upload OUT_DIR/<model>/<file> as <model>-<file> to the GitHub release and update embed.MODEL_FILES
-(sizes and SHA-256 are printed).
+Then: scripts/quantize_models.py OUT_DIR INT8_DIR.
 """
 import argparse
 import logging

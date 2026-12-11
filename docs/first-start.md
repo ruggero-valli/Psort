@@ -39,7 +39,7 @@ paper matches under its title.
 
 Zenith compares papers with two language models that run on your computer: **bge**, a general-purpose model
 (also used for search and keywords), and **SPECTER2**, trained on citations between scientific papers.
-They are downloaded once, about 440 MB. Without SPECTER2, the download is half the size and Zenith is twice as
+They are downloaded once, about 270 MB. Without SPECTER2, the download is half the size and Zenith is twice as
 fast, but its first rankings are clearly worse. Keep it on to start with; you can switch it off in
 [Settings](pages.md#settings) once you have rated a few hundred papers.
 

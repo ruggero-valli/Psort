@@ -37,7 +37,7 @@ GAIN = {1: 0.0, 2: 1.0, 3: 3.0, 4: 7.0}   # 2^(tier − 1) − 1
 CENTER = 2                                # "neutral": author-vote features are tiers relative to it
 K = 20
 N_AUTH = 6
-VERSION = "m6"
+VERSION = "m7"                            # m7: embeddings of the int8 models
 
 DEFAULTS = {"C": 0.1, "half_life_long_days": 730, "half_life_short_days": 60, "short_weight": 0.5}
 

@@ -103,6 +103,15 @@ only ρ 0.386). bge only (`--models bge`): the learned model is level (top 10 % 
 but the cold start is clearly worse (library only: top 10 % 0.75 ± 0.12, AUC 0.721, ρ 0.336), hence SPECTER2
 stays on by default.
 
+**P1 (int8 again, 2026-12-11, 775 rated papers, same data and code for both):** int8 weights for the matrix
+products (`scripts/quantize_models.py`; word and position embeddings stay float16) embed 2.1× faster
+(15 papers/s per model instead of 7) and download 270 MB instead of 440 MB, cosine 0.97–0.99 to float. Slightly
+lower on most metrics, within the spread between folds: library only top 10 % 0.83 vs 0.85, AUC 0.764 vs 0.769,
+ρ 0.405 vs 0.428; model (C=0.1) top 10 % 0.96 vs 0.98, AUC 0.923 vs 0.929, ρ 0.696 vs 0.706, pair accuracy 0.892
+vs 0.893. Quantizing the word embeddings too (220 MB download) scores about the same as this. A day earlier, on
+767 rated papers, int8 looked level, but that comparison mixed scikit-learn (float) and the numpy fit (int8).
+Shipped in 0.3.0 (release `models-2`) for the speed.
+
 ## 3. Release decisions
 - **License:** MIT (KaTeX, vendored, is MIT). The two models are redistributed converted to ONNX on the GitHub
   release `models-1`, with their licenses and credits in the release notes (SPECTER2 Apache-2.0, bge MIT).
@@ -157,7 +166,6 @@ tests/
 |---|---|---|
 | R7 ◐ | First release | 0.1.3 published (all six installers self-tested; tried by hand on Linux, Mac and Windows); left: 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
-| P1 | Speed | int8 language models again. 2026-12-10, 767 ratings: int8 (dynamic, MatMul only) is 1.8× (SPECTER2) and 2.4× (bge) faster, cosine 0.97–0.99 to float, and `evaluate` is level with float on every metric (library only: top 10 % 0.86, AUC 0.775, ρ 0.419 vs 0.418; model C=0.3: top 10 % 0.98, AUC 0.922 vs 0.921, ρ 0.682 vs 0.682). Left: decide; then release `models-2` (word embeddings quantized too, for a smaller download), a model-version check on the stored embeddings, and re-embedding |
 | P2 ◐ | Size | huggingface_hub and hf_xet (from tokenizers) and sympy (older onnxruntime) are removed from the installers (`cleanup_paths`); left: the release build's self-tests pass, and the installed size measured |
 | U1 ◐ | Mac: key beeps | the vote keys `preventDefault`, and in the macOS window so does every key that would only type a character outside text fields (`web/desktop.js`); left: check on a Mac |
 | S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
@@ -169,11 +177,6 @@ half-finished code there. Use `scripts/zenith-app.sh app --test` meanwhile.
 - SPECTER2 vs bge only: decide with ≥ 1 month of tier votes (`zenith-papers evaluate --models bge`). So far: level once
   trained, SPECTER2 clearly better at cold start (§2.4); so perhaps SPECTER2 for new users and an offer to
   switch it off after a few weeks.
-- int8 models: half the download (220 MB for both) and ~2× faster embedding (a day's list ~20 s instead of
-  ~45 s), for a small loss on every metric, largest at cold start (§2.4). Re-evaluate with more votes, or if
-  friends find the download or the wait too long. Switching means re-embedding all papers (a new release
-  `models-2` and a model-version check on the stored embeddings).
-- Fit the long/short memory mix on held-out votes instead of 50/50 (needs months of votes).
 - If star metrics plateau: cross-list pairs (a star vs non-stars of other lists of the same weeks) and weak pairs
   "star > unseen papers far below it".
 - Weight library papers by date added.

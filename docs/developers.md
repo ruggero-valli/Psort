@@ -1,8 +1,7 @@
 # For developers
 
 Zenith is a Python package (`src/zenith_papers`) with a FastAPI server and plain HTML/JavaScript pages (no build step),
-shown in a pywebview window. The source is on [GitHub](https://github.com/ruggero-valli/Zenith); the design
-decisions and the roadmap are in
+shown in a pywebview window. The source is on [GitHub](https://github.com/ruggero-valli/Zenith); the roadmap is in
 [PLAN.md](https://github.com/ruggero-valli/Zenith/blob/main/PLAN.md), the changes in
 [CHANGELOG.md](https://github.com/ruggero-valli/Zenith/blob/main/CHANGELOG.md).
 
@@ -60,9 +59,8 @@ push on Linux, macOS and Windows (`.github/workflows/tests.yml`).
 SPECTER2 (with its proximity adapter) and bge-base-en-v1.5, exported to ONNX by `scripts/export_onnx.py`
 (needs `pip install -e ".[export]"`: torch, transformers, adapters) and published as files of the GitHub
 release `models-2` after `scripts/quantize_models.py` quantized their weights to int8 (about twice as fast and a
-smaller download, for a slightly lower ranking quality: PLAN.md §2.4). Zenith downloads them on first use and checks their size and
-SHA-256 (`MODEL_FILES` in `embed.py`). New model files mean a new release (`models-3`), new `MODEL_FILES`, and a
-database migration that deletes the stored embeddings (they are recomputed as needed).
+smaller download, for a slightly lower ranking quality). Zenith downloads them on first use and checks their size and
+SHA-256 (`MODEL_FILES` in `embed.py`).
 
 ## Installers
 

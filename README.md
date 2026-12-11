@@ -64,7 +64,8 @@ fetch papers from arXiv and to download its language models once.
 
 To move to another computer: Training data → "Download backup" (one `.zenith` file), then "Restore from a
 backup" on the other computer. Restoring replaces all data there; the previous database is kept as a copy.
-Zenith also keeps a copy of the database before an update changes its format.
+Zenith also keeps a copy of the database before an update changes its format
+([where, and how to go back](https://ruggero-valli.github.io/Zenith/data/#copies-of-the-database)).
 
 ---
 

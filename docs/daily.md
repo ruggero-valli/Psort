@@ -29,9 +29,6 @@ comes up:
 Your rating stays highlighted when you come back to a paper; pressing the same key again removes it. You can
 also click the buttons at the bottom.
 
-The ranking cares most about the top of the list: a paper to read that ends up low counts much more than a
-mix-up between "neutral" and "not for me". So be careful with ★, and quick with the rest.
-
 Other keys:
 
 | Key | Action |
@@ -41,8 +38,6 @@ Other keys:
 | ++p++ | open the PDF in your browser |
 | ++o++ | open the arXiv page in your browser |
 | ++s++ | star or unstar ("to read") without moving on |
-
-Opening the PDF or the arXiv page is not a rating: rate the paper afterwards as usual.
 
 ## Why is this paper here?
 

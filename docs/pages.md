@@ -57,7 +57,9 @@ What the ranking learns from, and your data.
   switch an import off, or remove it.
 - **Your keywords**: one per box (a comma or Enter starts the next); **Save keywords**.
 - **Your data**: **Download backup** (one `.zenith` file with everything), **Restore from a backup**, the
-  reading list as BibTeX, all ratings as CSV. See [Your data](data.md).
+  reading list as BibTeX, all ratings as CSV. When Zenith holds
+  [copies of the database](data.md#copies-of-the-database), it shows their number and size, with
+  **Delete copies**. See [Your data](data.md).
 
 ## Settings
 

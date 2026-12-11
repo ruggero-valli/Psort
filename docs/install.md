@@ -65,7 +65,7 @@ apps). Start Zenith from the applications menu, or with `flatpak run com.ruggero
 When a new version is out, Zenith says so on its start screen (you can switch this off in
 [Settings](pages.md#settings)). Download the new installer and install it over the old one, as above. Your
 data stays where it is; if the new version stores it differently, Zenith converts it the first time it starts
-and keeps a copy of the old database.
+and keeps a [copy of the old database](data.md#copies-of-the-database) in the data folder.
 
 ## Uninstalling
 

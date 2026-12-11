@@ -146,7 +146,7 @@ the true value with 90 % confidence:
 - **Pairs in the right order**: of the pairs of papers you rated in different tiers, the share in which the
   better paper was placed higher (exploring papers left out). The range comes from drawing the rated papers of
   the list again, with replacement, 1000 times (a bootstrap) and taking the middle 90 % of the shares.
-- **★ papers in the top 10 %**: $k$ of your $n$ ★ papers of a list ranked in its first 10 %. The range is the
+- **★ papers in the top 10 %** (or 5 %, 20 %): $k$ of your $n$ ★ papers of a list ranked in its first 10 %. The range is the
   Wilson interval of $k/n$, which stays sensible for small $n$: 4 out of 4 gives 60–100 %.
 - **Depth of the last ★ paper**: the rank $d$ of the deepest of your $k$ ★ papers, as a share of the list. The
   good papers reach at least that deep; if the $k$ ★ papers were spread at random over the first $D$ of the

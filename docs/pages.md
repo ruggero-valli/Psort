@@ -27,10 +27,10 @@ you can:
 Is the ranking getting better? This page measures it on the lists you rated: if Zenith works, the papers to
 read sit near the top and the "not for me" ones near the bottom.
 
-- **The tiles** at the top: over your last three lists, the share of rated pairs in the right order, the share
-  of your ★ papers in the top 10 % of their list, and how much of a list you read to find every ★ paper (each
-  with your first list for comparison); then your ratings, your library, and the time you spent sorting (each
-  paper counts at most two minutes).
+- **The tiles** at the top: first the ranking over your last three lists, with your first list for comparison
+  (the share of rated pairs in the right order, and how much of a list you read to find every ★ paper); then
+  your votes, the time you spent sorting (each paper counts at most two minutes), your library and the arXiv
+  papers fetched so far.
 - **Three charts of the ranking**, over the lists in which you rated papers, numbered 1, 2, 3 … in the order they
   were made (as on [Training data](#training-data)). Each list is a dot with its range (hollow: ranked by your
   library alone, before any ratings); the line pools the last three lists, with its range as a band.
@@ -38,7 +38,7 @@ read sit near the top and the "not for me" ones near the bottom.
       differently in a list, was the one you liked more placed higher? 50 % is a coin toss. Exploring papers
       are left out: their place in the list is drawn at random.
     - **Are the papers you save near the top?**: the share of your ★ papers that the model ranked in the top
-      10 % (or 20 %) of their list.
+      5 %, 10 % or 20 % of their list.
     - **How far down was the last paper you saved?**: the rank of your deepest ★ paper, as a share of the list.
       Lower is better.
 

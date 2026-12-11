@@ -34,6 +34,7 @@
   .viz-root h3 { font-size: 17px; margin: 28px 0 2px; }
   .viz-root .sub { color: var(--text-secondary); font-size: 14px; margin: 0 0 10px; }
   .tiles { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0 4px; }
+  .tiles.rank .tile { flex: 1; min-width: 260px; max-width: 420px; }
   .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; min-width: 150px; }
   .tile .label { color: var(--text-secondary); font-size: 13px; }
   .tile .value { font-size: 26px; font-weight: 600; }
@@ -65,6 +66,7 @@
 <body>
 <div class="reading viz-root">
   <h2>Stats</h2>
+  <div class="tiles rank" id="ranktiles"></div>
   <div class="tiles" id="tiles"></div>
   <h3>Does the ranking put the papers you like above the others?</h3>
   <p class="sub">For every two papers you rated differently in a list: was the one you liked more placed higher?
@@ -333,9 +335,10 @@ function accuracyChart(lists, win) {
 function topChart(lists, win, cut) {
   const box = document.getElementById("top");
   box.replaceChildren();
-  const b = (c) => el("button", {className: "pick", textContent: `top ${c}%`, ariaPressed: String(c === cut),
+  const b = (c) => el("button", {className: "pick", textContent: `${c}%`, ariaPressed: String(c === cut),
+                                  ariaLabel: `top ${c}%`,
                                   onclick: () => topChart(lists, win, c)});
-  rangeLegend(box, win, el("span", {}, b(10), b(20)));
+  rangeLegend(box, win, el("span", {}, "top", b(5), b(10), b(20)));
   const key = `top${cut}`;
   rangeChart(box, lists, win, {key, yMax: 1, ticks: PCT_TICKS, aria: `share of stars in the top ${cut}% of their list`,
     empty: "Mark papers ★ to read to see this.",
@@ -440,12 +443,6 @@ async function showMore(lists, from, step, boxId, render) {
 async function load() {
   const r = await (await fetch("/api/stats")).json();
   const T = r.totals;
-  const lib = Object.values(T.library).reduce((a, b) => a + b, 0);
-  const tiles = document.getElementById("tiles");
-  tiles.append(tile("Votes", T.votes.toLocaleString(), `${r.votes_per_day.length} day${r.votes_per_day.length === 1 ? "" : "s"} with votes`),
-               tile("To read ★", T.stars.toLocaleString()),
-               tile("Library", lib.toLocaleString(), Object.entries(T.library).map(([k, v]) => `${k} ${v}`).join(" · ")),
-               tile("arXiv papers", T.papers.toLocaleString(), "fetched so far"));
   r.lists.forEach((l, k) => l.num = k + 1);
   const win = r.window;
   accuracyChart(r.lists, win);
@@ -454,21 +451,23 @@ async function load() {
   document.getElementById("rangenote").textContent = `The ranges show how sure each number is (90%). They are ` +
     `wide where a list had few rated papers or few ★, and narrow as ratings pile up. The line pools the last ${win} ` +
     `lists that have the measure, so one odd list moves it less.`;
-  const acc = r.lists.filter((l) => l.acc != null), st = r.lists.filter((l) => l.top10 != null);
-  const news = [];
-  if (acc.length) news.push(tile("Ranking accuracy", pct(acc.at(-1).acc_trend),
-                                 `pairs in the right order, last ${win} lists (first list: ${pct(acc[0].acc)})`,
-                                 range(acc.at(-1).acc_trend_range)));
-  if (st.length) {
-    const n = st.slice(-win).reduce((a, l) => a + l.star_ranks.length, 0);
-    news.push(tile("★ in the top 10%", pct(st.at(-1).top10_trend),
-                   `of your last ${n} saved papers (first list: ${pct(st[0].top10)})`, range(st.at(-1).top10_trend_range)),
-              tile("Read to find every ★", pct(st.at(-1).depth_trend),
-                   `average of the last ${win} lists (first list: ${pct(st[0].depth)})`, "of a list"));
-  }
-  tiles.prepend(...news);
-  if (r.time.views) tiles.append(tile("Time sorting", duration(r.time.seconds),
-                                      `about ${Math.round(r.time.median_seconds)} s per paper (median)`));
+  // the ranking, lately and in the first list
+  const acc = r.lists.filter((l) => l.acc != null), st = r.lists.filter((l) => l.depth != null);
+  const rank = document.getElementById("ranktiles");
+  if (acc.length) rank.append(tile("Ranking accuracy", pct(acc.at(-1).acc_trend),
+                                   `pairs in the right order, last ${win} lists · first list: ${pct(acc[0].acc)}`,
+                                   range(acc.at(-1).acc_trend_range)));
+  if (st.length) rank.append(tile("Read to find every ★", pct(st.at(-1).depth_trend),
+                                  `average of the last ${win} lists · first list: ${pct(st[0].depth)}`, "of a list"));
+  // your activity
+  const lib = Object.values(T.library).reduce((a, b) => a + b, 0);
+  const days = r.votes_per_day.length;
+  document.getElementById("tiles").append(
+    tile("Votes", T.votes.toLocaleString(), `${days} day${days === 1 ? "" : "s"} with votes`),
+    ...(r.time.views ? [tile("Time sorting", duration(r.time.seconds),
+                             `about ${Math.round(r.time.median_seconds)} s per paper (median)`)] : []),
+    tile("Library", lib.toLocaleString(), "papers"),
+    tile("arXiv papers", T.papers.toLocaleString(), "fetched so far"));
   tastes(r.tastes);
 
   const recent = [...r.lists].reverse();

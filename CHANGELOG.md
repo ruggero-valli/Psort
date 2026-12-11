@@ -9,10 +9,11 @@ the data format may still change (the database is migrated automatically, after 
 - The copies of the database saved before an update or a restore no longer pile up in the data folder: Zenith
   deletes them after 30 days, and the Training data page shows them (number and size) with **Delete copies**.
 - **Is the ranking getting better?** On the Stats page, three charts follow the ranking list by list: the
-  pairs of rated papers in the right order, the share of your ★ papers in the top 10 % (or 20 %) of their list,
+  pairs of rated papers in the right order, the share of your ★ papers in the top 5 %, 10 % or 20 % of their list,
   and how far down the last ★ paper was. Each list has a 90 % range that shows how sure its number is, and a
-  line pools the last three lists. Three tiles at the top give the latest values. The lists are numbered 1, 2,
-  3 … in the order they were made, as on the Training data page.
+  line pools the last three lists. The lists are numbered 1, 2, 3 … in the order they were made, as on the
+  Training data page. The tiles at the top are fewer: the ranking first (pairs in the right order, how much of
+  a list you read to find every ★ paper), then your votes, time sorting, library and arXiv papers.
 
 ### Changed
 - **A shorter wait for the first list**: Zenith downloads its language models in the background from the

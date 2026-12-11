@@ -15,7 +15,7 @@ LEVEL = 0.90
 Z = 1.6449                 # normal quantile for LEVEL
 RESAMPLES = 1000
 MIN_PAIRS = 10             # fewer pairs say too little about a list
-TOPS = (10, 20)            # the "first N %" shares
+TOPS = (5, 10, 20)         # the "first N %" shares
 
 
 def wilson(k, n):

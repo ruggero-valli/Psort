@@ -48,6 +48,7 @@ def test_add_measures():
     assert b["acc"] == 1                                         # positions reversed with the tiers: still right
     assert b["top10"] == 0 and b["top10_trend"] == pytest.approx(2 / 3)
     assert c["top20"] == pytest.approx(2 / 3) and c["top20_range"] == quality.wilson(2, 3)
+    assert c["top5"] == 0 and a["top5"] == 1                    # 0.05 is not in the first 5 %
     assert c["depth"] == 0.3 and c["depth_trend"] == pytest.approx((0.02 + 0.5 + 0.3) / 3)
     for l in (a, b, c):
         lo, hi = l["acc_range"]

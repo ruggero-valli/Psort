@@ -55,6 +55,10 @@
   .dot.on { stroke: var(--text-primary); stroke-width: 1.5; fill-opacity: 1; }
   .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 0 0 6px; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .spacer { flex: 1; }
+  .tile .value small { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin-left: 6px; }
+  .reading button.pick { font-size: 13px; padding: 2px 10px; cursor: pointer; }
+  .reading button.pick[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .seg:hover, .seg:focus { opacity: .8; outline: none; }
 </style>
 </head>
@@ -62,10 +66,21 @@
 <div class="reading viz-root">
   <h2>Stats</h2>
   <div class="tiles" id="tiles"></div>
-  <h3>Is the ranking getting better?</h3>
-  <p class="sub">For every two papers you rated differently in a list, did the list put the one you liked more
-    higher? 50% is a coin toss, 100% a perfect order. Each dot is a list; hover it for details.</p>
+  <h3>Does the ranking put the papers you like above the others?</h3>
+  <p class="sub">For every two papers you rated differently in a list: was the one you liked more placed higher?
+    50% is a coin toss, 100% a perfect order.</p>
   <div id="accuracy"></div>
+
+  <h3>Are the papers you save near the top?</h3>
+  <p class="sub">Share of your ★ to-read papers that the ranking put in the first part of their list. A paper
+    shown for exploration counts where the model ranked it, not where it was shown.</p>
+  <div id="top"></div>
+
+  <h3>How far down was the last paper you saved?</h3>
+  <p class="sub">Position of your deepest ★ paper, as a share of the list: how much of a list you needed to read
+    to find everything worth saving. Lower is better.</p>
+  <div id="depth"></div>
+  <p class="sub" id="rangenote"></p>
 
   <h3>Where did the papers you liked land?</h3>
   <p class="sub">One block per listing you sorted, one row per tier; position 1 is on the left. A good ranking puts every “to read” paper on the far left, then “interesting”, with “not for me” further right.
@@ -113,9 +128,10 @@ const hideTip = () => tip.style.display = "none";
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const pct = (x) => x == null ? "–" : Math.round(100 * x) + "%";
 
-function tile(label, value, note) {
+function tile(label, value, note, small) {
   return el("div", {className: "tile"}, el("div", {className: "label", textContent: label}),
-            el("div", {className: "value", textContent: value}), note ? el("div", {className: "note", textContent: note}) : null);
+            el("div", {className: "value"}, value, small ? el("small", {textContent: small}) : null),
+            note ? el("div", {className: "note", textContent: note}) : null);
 }
 
 function strips(lists, titles) {
@@ -179,7 +195,7 @@ function table(lists, withHead) {
     const ev = [1, 2, 3, 4].map((v) => l.explore_votes[v]).join(" ");
     const cells = [l.date_from === l.date_to ? l.date_from : `${l.date_from} – ${l.date_to}`, n, l.viewed, l.voted,
                    l.pairs ? pct(l.pairs_right / l.pairs) : "–", s.length,
-                   s.length ? median(s) + 1 : "–", s.length ? Math.max(...s) + 1 : "–", s.length ? pct(s.filter((p) => p < n / 10).length / s.length) : "–",
+                   s.length ? median(s) + 1 : "–", s.length ? Math.max(...s) + 1 : "–", s.length ? pct(l.top10) : "–",
                    s.length ? pct(s.filter((p) => p < 50).length / s.length) : "–", ev,
                    (l.model || "").replace(/T.*/, "")];
     t.append(el("tr", {}, ...cells.map((c) => el("td", {textContent: c}))));
@@ -210,80 +226,135 @@ function voteBars(byValue, stars) {
   box.append(s);
 }
 
-const ACC_WINDOW = 3;                    // the trend line: mean of the last 3 lists, weighted by papers rated
+/** Lists are numbered 1, 2, 3 … in the order they were made: the lists with ratings, as on Training data. */
+const listName = (l) => l.date_from === l.date_to ? `listing ${l.date_from}` : `listings ${l.date_from} – ${l.date_to}`;
+const day = (l) => new Date(l.created_at).toLocaleDateString(undefined, {day: "numeric", month: "short"});
+const learned = (l) => !(l.model || "").includes("cold");
+const range = (r) => `${pct(r[0])}–${pct(r[1])}`;
 
-/** Share of rated pairs in the right order, list by list (oldest first), with a moving average. */
-function accuracyChart(lists) {
-  const box = document.getElementById("accuracy");
-  const pts = lists.filter((l) => l.pairs >= 10).map((l) => ({...l, acc: l.pairs_right / l.pairs,
-                                                               learned: !(l.model || "").includes("cold")}));
-  if (pts.length < 2) {
-    box.append(el("p", {className: "sub", textContent: "Rate papers in at least two lists to see this."}));
-    return null;
+function rangeLegend(box, win, extra) {
+  const lg = el("div", {className: "legend"});
+  const key = (kids, text) => { const s = svgEl("svg", {width: 24, height: 18}); s.append(...kids); return el("span", {}, s, text); };
+  lg.append(key([svgEl("line", {x1: 12, x2: 12, y1: 2, y2: 16, stroke: "var(--seq)", "stroke-opacity": .45, "stroke-width": 2, "stroke-linecap": "round"}),
+                 svgEl("circle", {cx: 12, cy: 9, r: 4.5, fill: "var(--seq)"})], "one list, with its range"));
+  lg.append(key([svgEl("rect", {x: 1, y: 3, width: 22, height: 12, rx: 2, fill: "var(--seq)", "fill-opacity": .14}),
+                 svgEl("line", {x1: 2, x2: 22, y1: 9, y2: 9, stroke: "var(--seq)", "stroke-width": 2, "stroke-linecap": "round"})],
+                `last ${win} lists together, with its range`));
+  lg.append(key([svgEl("circle", {cx: 12, cy: 9, r: 3.5, fill: "var(--surface-1)", stroke: "var(--seq)", "stroke-width": 2})],
+                "ranked by your library only"));
+  if (extra) lg.append(el("span", {className: "spacer"}), extra);
+  box.append(lg);
+}
+
+/**
+ * A measure over the lists: one dot per list with its 90% range, and the last `win` lists pooled (line and band).
+ * cfg: {key, yMax, ticks, ref: [value, label], aria, lines(l) -> tooltip lines}
+ */
+function rangeChart(box, lists, win, cfg) {
+  const pts = lists.filter((l) => l[cfg.key] != null);
+  if (!pts.length) {
+    box.append(el("p", {className: "sub", textContent: cfg.empty}));
+    return;
   }
-  pts.forEach((p, k) => {
-    const w = pts.slice(Math.max(0, k - ACC_WINDOW + 1), k + 1);
-    p.avg = w.reduce((a, q) => a + q.acc * q.voted, 0) / w.reduce((a, q) => a + q.voted, 0);
-  });
-  const legend = el("div", {className: "legend"});
-  const key = (svg, text) => { const s = svgEl("svg", {width: 22, height: 12}); s.append(...svg); return el("span", {}, s, text); };
-  legend.append(key([svgEl("circle", {cx: 11, cy: 6, r: 4.5, fill: "var(--seq)"})], "a list ranked by the learned model"));
-  if (pts.some((p) => !p.learned))
-    legend.append(key([svgEl("circle", {cx: 11, cy: 6, r: 3.5, fill: "var(--surface-1)", stroke: "var(--seq)", "stroke-width": 2})],
-                      "ranked by your library only (before any ratings)"));
-  legend.append(key([svgEl("line", {x1: 1, x2: 21, y1: 6, y2: 6, stroke: "var(--seq)", "stroke-width": 2, "stroke-linecap": "round"})],
-                    `average of the last ${ACC_WINDOW} lists`));
-  box.append(legend);
-
-  const W = Math.min(box.clientWidth || 900, 900), H = 230, L = 44, R = 70, T = 12, B = 34;
-  const x = (k) => L + (pts.length === 1 ? 0.5 : k / (pts.length - 1)) * (W - L - R);
-  const y = (v) => T + (1 - v) * (H - T - B);
+  const W = Math.min(box.clientWidth || 900, 900), H = 240, L = 48, R = 64, T = 12, B = 40;
+  const xi = (num) => L + 10 + (lists.length === 1 ? 0.5 : (num - 1) / (lists.length - 1)) * (W - L - R - 20);
+  const x = (k) => xi(pts[k].num);
+  const y = (v) => T + (1 - v / cfg.yMax) * (H - T - B);
   const s = svgEl("svg", {width: W, height: H, role: "img",
-    "aria-label": "share of rated pairs in the right order, per list: " + pts.map((p) => pct(p.acc)).join(", ")});
-  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    "aria-label": cfg.aria + ": " + pts.map((p) => `list ${p.num} ${pct(p[cfg.key])}`).join(", ")});
+  for (const v of cfg.ticks) {
     s.append(svgEl("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1}));
     const t = svgEl("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end"});
     t.textContent = pct(v);
     s.append(t);
   }
-  const coin = svgEl("text", {x: W - R + 6, y: y(0.5) + 4});
-  coin.textContent = "coin toss";
-  s.append(coin);
-  // dates under the first and last list, and between them where they fit
-  let last = -1e9;
-  pts.forEach((p, k) => {
-    if (x(k) - last < 70 && k !== pts.length - 1) return;
-    if (k === pts.length - 1 && x(k) - last < 70 && k > 0) s.lastChild.remove();
-    last = x(k);
-    const t = svgEl("text", {x: x(k), y: H - 12, "text-anchor": "middle"});
-    t.textContent = new Date(p.created_at).toLocaleDateString(undefined, {day: "numeric", month: "short"});
+  if (cfg.ref) {
+    const t = svgEl("text", {x: W - R + 6, y: y(cfg.ref[0]) + 4});
+    t.textContent = cfg.ref[1];
     s.append(t);
-  });
-  s.append(svgEl("path", {d: pts.map((p, k) => `${k ? "L" : "M"}${x(k)},${y(p.avg)}`).join(""), fill: "none",
-                          stroke: "var(--seq)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
-  const end = svgEl("text", {x: x(pts.length - 1) + 10, y: y(pts.at(-1).avg) + 4, style: "fill: var(--text-primary); font-weight: 600"});
-  end.textContent = pct(pts.at(-1).avg);
+  }
+  // list numbers, every one (also those without a point here), thinned out when they do not fit
+  const every = Math.ceil(28 / Math.max(1, xi(2) - xi(1)));
+  for (let num = 1; num <= lists.length; num++) {
+    if ((num - 1) % every && num !== lists.length) continue;
+    const t = svgEl("text", {x: xi(num), y: H - 22, "text-anchor": "middle"});
+    t.textContent = num;
+    s.append(t);
+  }
+  const at = svgEl("text", {x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle"});
+  at.textContent = "list";
+  s.append(at);
+  // the pooled measure: band and line
+  const lo = pts.map((p, k) => `${x(k)},${y(p[cfg.key + "_trend_range"][0])}`);
+  const hi = pts.map((p, k) => `${x(k)},${y(p[cfg.key + "_trend_range"][1])}`).reverse();
+  s.append(svgEl("path", {d: `M${lo.join("L")}L${hi.join("L")}Z`, fill: "var(--seq)", "fill-opacity": .14}));
+  s.append(svgEl("path", {d: pts.map((p, k) => `${k ? "L" : "M"}${x(k)},${y(p[cfg.key + "_trend"])}`).join(""),
+                          fill: "none", stroke: "var(--seq)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+  const end = svgEl("text", {x: x(pts.length - 1) + 12, y: y(pts.at(-1)[cfg.key + "_trend"]) + 4,
+                             style: "fill: var(--text-primary); font-weight: 600"});
+  end.textContent = pct(pts.at(-1)[cfg.key + "_trend"]);
   s.append(end);
+  // one dot per list, with its range
   pts.forEach((p, k) => {
+    const v = p[cfg.key], r = p[cfg.key + "_range"];
     const g = svgEl("g");
-    const hit = svgEl("circle", {cx: x(k), cy: y(p.acc), r: 12, class: "hit", tabindex: 0});
-    const ring = svgEl("circle", {cx: x(k), cy: y(p.acc), r: 6.5, fill: "var(--surface-1)"});
-    const dot = p.learned ? svgEl("circle", {cx: x(k), cy: y(p.acc), r: 4.5, fill: "var(--seq)", class: "dot"})
-                          : svgEl("circle", {cx: x(k), cy: y(p.acc), r: 3.5, fill: "var(--surface-1)", stroke: "var(--seq)", "stroke-width": 2, class: "dot"});
-    const days = p.date_from === p.date_to ? `listing ${p.date_from}` : `listings ${p.date_from} – ${p.date_to}`;
-    const lines = () => [el("div", {}, el("b", {textContent: pct(p.acc)}), ` of ${p.pairs.toLocaleString()} pairs in the right order`),
-                         el("div", {className: "t", textContent: `${days} · ${p.voted} papers rated`}),
-                         el("div", {className: "t", textContent: p.learned ? "ranked by the learned model" : "ranked by your library only"}),
-                         el("div", {className: "t", textContent: `average of the last ${ACC_WINDOW} lists: ${pct(p.avg)}`})];
+    const whisker = svgEl("line", {x1: x(k), x2: x(k), y1: y(r[0]), y2: y(r[1]), stroke: "var(--seq)", "stroke-opacity": .45,
+                                   "stroke-width": 2, "stroke-linecap": "round"});
+    const ring = svgEl("circle", {cx: x(k), cy: y(v), r: 6.5, fill: "var(--surface-1)"});
+    const dot = learned(p) ? svgEl("circle", {cx: x(k), cy: y(v), r: 4.5, fill: "var(--seq)", class: "dot"})
+                           : svgEl("circle", {cx: x(k), cy: y(v), r: 3.5, fill: "var(--surface-1)", stroke: "var(--seq)", "stroke-width": 2, class: "dot"});
+    const top = Math.min(y(r[1]), y(v) - 12), bottom = Math.max(y(r[0]), y(v) + 12);
+    const hit = svgEl("rect", {x: x(k) - 12, y: top, width: 24, height: bottom - top, class: "hit", tabindex: 0});
+    const lines = () => [el("div", {}, el("b", {textContent: `List ${p.num}`}), ` · made ${day(p)}`), ...cfg.lines(p),
+      el("div", {className: "t", textContent: `${listName(p)} · ${p.n} papers · ${p.voted} rated · ` +
+                                                (learned(p) ? "ranked by the learned model" : "ranked by your library only")}),
+      el("div", {className: "t", textContent: `last ${win} lists together: ${pct(p[cfg.key + "_trend"])} (${range(p[cfg.key + "_trend_range"])})`})];
     g.addEventListener("pointermove", (e) => { dot.classList.add("on"); showTip(e, lines()); });
     g.addEventListener("pointerleave", () => { dot.classList.remove("on"); hideTip(); });
-    hit.addEventListener("focus", () => { const r = hit.getBoundingClientRect(); showTip({clientX: r.right, clientY: r.bottom}, lines()); });
+    hit.addEventListener("focus", () => { const b = hit.getBoundingClientRect(); showTip({clientX: b.right, clientY: b.bottom}, lines()); });
     hit.addEventListener("blur", hideTip);
-    g.append(ring, dot, hit);
+    g.append(whisker, ring, dot, hit);
     s.append(g);
   });
   box.append(s);
-  return pts;
+}
+
+const PCT_TICKS = [0, .25, .5, .75, 1];
+
+function accuracyChart(lists, win) {
+  const box = document.getElementById("accuracy");
+  rangeLegend(box, win);
+  rangeChart(box, lists, win, {key: "acc", yMax: 1, ticks: PCT_TICKS, ref: [0.5, "coin toss"],
+    aria: "share of rated pairs in the right order, per list", empty: "Rate papers of different tiers in a list to see this.",
+    lines: (p) => [el("div", {}, el("b", {textContent: pct(p.acc)}),
+                      ` of ${p.pairs.toLocaleString()} pairs in the right order · range ${range(p.acc_range)}`)]});
+}
+
+function topChart(lists, win, cut) {
+  const box = document.getElementById("top");
+  box.replaceChildren();
+  const b = (c) => el("button", {className: "pick", textContent: `top ${c}%`, ariaPressed: String(c === cut),
+                                  onclick: () => topChart(lists, win, c)});
+  rangeLegend(box, win, el("span", {}, b(10), b(20)));
+  const key = `top${cut}`;
+  rangeChart(box, lists, win, {key, yMax: 1, ticks: PCT_TICKS, aria: `share of stars in the top ${cut}% of their list`,
+    empty: "Mark papers ★ to read to see this.",
+    lines: (p) => [el("div", {}, el("b", {textContent: pct(p[key])}),
+                      ` of ${p.star_ranks.length} ★ in the top ${cut}% (the first ${Math.ceil(p.n * cut / 100)} of ${p.n}) · range ${range(p[key + "_range"])}`),
+                   el("div", {className: "t", textContent: `★ ranked at #${p.star_ranks.join(", #")}`})]});
+}
+
+function depthChart(lists, win) {
+  const box = document.getElementById("depth");
+  rangeLegend(box, win);
+  const st = lists.filter((l) => l.depth != null);
+  const yMax = Math.max(0.4, Math.ceil(10 * Math.max(0, ...st.map((l) => Math.max(l.depth_range[1], l.depth_trend_range[1])))) / 10);
+  const step = yMax > 0.6 ? 0.2 : 0.1;
+  rangeChart(box, lists, win, {key: "depth", yMax, ticks: Array.from({length: Math.round(yMax / step) + 1}, (_, k) => k * step),
+    aria: "position of the deepest star, as a share of the list", empty: "Mark papers ★ to read to see this.",
+    lines: (p) => [el("div", {}, el("b", {textContent: pct(p.depth)}),
+                      ` of the list: your deepest ★ was #${p.star_ranks.at(-1)} of ${p.n}`),
+                   el("div", {className: "t", textContent: `with ${p.star_ranks.length} ★, the next one could be as deep as ${pct(p.depth_range[1])}`})]});
 }
 
 /**
@@ -375,9 +446,27 @@ async function load() {
                tile("To read ★", T.stars.toLocaleString()),
                tile("Library", lib.toLocaleString(), Object.entries(T.library).map(([k, v]) => `${k} ${v}`).join(" · ")),
                tile("arXiv papers", T.papers.toLocaleString(), "fetched so far"));
-  const acc = accuracyChart(r.lists);
-  if (acc) tiles.prepend(tile("Ranking accuracy", pct(acc.at(-1).avg),
-                              `of pairs in the right order lately (first list: ${pct(acc[0].acc)})`));
+  r.lists.forEach((l, k) => l.num = k + 1);
+  const win = r.window;
+  accuracyChart(r.lists, win);
+  topChart(r.lists, win, 10);
+  depthChart(r.lists, win);
+  document.getElementById("rangenote").textContent = `The ranges show how sure each number is (90%). They are ` +
+    `wide where a list had few rated papers or few ★, and narrow as ratings pile up. The line pools the last ${win} ` +
+    `lists that have the measure, so one odd list moves it less.`;
+  const acc = r.lists.filter((l) => l.acc != null), st = r.lists.filter((l) => l.top10 != null);
+  const news = [];
+  if (acc.length) news.push(tile("Ranking accuracy", pct(acc.at(-1).acc_trend),
+                                 `pairs in the right order, last ${win} lists (first list: ${pct(acc[0].acc)})`,
+                                 range(acc.at(-1).acc_trend_range)));
+  if (st.length) {
+    const n = st.slice(-win).reduce((a, l) => a + l.star_ranks.length, 0);
+    news.push(tile("★ in the top 10%", pct(st.at(-1).top10_trend),
+                   `of your last ${n} saved papers (first list: ${pct(st[0].top10)})`, range(st.at(-1).top10_trend_range)),
+              tile("Read to find every ★", pct(st.at(-1).depth_trend),
+                   `average of the last ${win} lists (first list: ${pct(st[0].depth)})`, "of a list"));
+  }
+  tiles.prepend(...news);
   if (r.time.views) tiles.append(tile("Time sorting", duration(r.time.seconds),
                                       `about ${Math.round(r.time.median_seconds)} s per paper (median)`));
   tastes(r.tastes);

@@ -4,10 +4,13 @@ Paper ids: the arXiv id without version (e.g. "2612.02902", "astro-ph/0601001") 
 otherwise "doi:<doi>" or "zot:<hash>" for library items that are not on arXiv.
 """
 import json
+import logging
 import sqlite3
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS papers (
@@ -277,6 +280,45 @@ def delete_copies(path, older_than_days=None):
             f.unlink(missing_ok=True)
         n += 1
     return n
+
+
+def delete_list(con, list_id):
+    """Delete a list and everything done in it: votes, stars (also those marked as read), views."""
+    for t in ("votes", "opens", "views", "list_items", "list_meta"):
+        con.execute(f"DELETE FROM {t} WHERE list_id = ?", (list_id,))
+    con.execute("DELETE FROM lists WHERE id = ?", (list_id,))
+
+
+def delete_unrated_lists(con):
+    """Delete the lists with no rating (no vote or star that is not undone), but the latest list and the
+    latest daily list (the one "Resume last list" opens). Returns how many were deleted."""
+    keep = {r[0] for r in con.execute("SELECT MAX(id) FROM lists UNION SELECT MAX(id) FROM lists WHERE kind = 'daily'")}
+    ids = [r[0] for r in con.execute(
+        "SELECT id FROM lists l WHERE "
+        "NOT EXISTS (SELECT 1 FROM votes WHERE list_id = l.id AND undone_at IS NULL) AND "
+        "NOT EXISTS (SELECT 1 FROM opens WHERE list_id = l.id AND undone_at IS NULL)") if r[0] not in keep]
+    for lid in ids:
+        delete_list(con, lid)
+    con.commit()
+    return len(ids)
+
+
+COMPACT_SHARE = 0.10   # free pages that make compaction worth it, as a share of the file
+
+
+def compact(con):
+    """Give the free pages back to the disk (VACUUM) when they are more than COMPACT_SHARE of the file.
+    Returns whether it ran; another connection writing at the time only postpones it."""
+    pages = con.execute("PRAGMA page_count").fetchone()[0]
+    free = con.execute("PRAGMA freelist_count").fetchone()[0]
+    if not pages or free <= COMPACT_SHARE * pages:
+        return False
+    try:
+        con.execute("VACUUM")
+    except sqlite3.OperationalError as e:      # e.g. "database is locked"
+        log.warning("database not compacted: %s", e)
+        return False
+    return True
 
 
 def new_import(con, source, name):

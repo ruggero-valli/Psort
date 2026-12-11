@@ -140,5 +140,19 @@ informative one: rate it like any other.
 ## Is it working?
 
 The [Stats](pages.md#stats) page shows where the papers of each tier landed in each list. Over the first weeks,
-the stars should move towards the top. For numbers, the command `zenith-papers evaluate`
+the stars should move towards the top. Its charts measure this in three ways, each list with a range that holds
+the true value with 90 % confidence:
+
+- **Pairs in the right order**: of the pairs of papers you rated in different tiers, the share in which the
+  better paper was placed higher (exploring papers left out). The range comes from drawing the rated papers of
+  the list again, with replacement, 1000 times (a bootstrap) and taking the middle 90 % of the shares.
+- **★ papers in the top 10 %**: $k$ of your $n$ ★ papers of a list ranked in its first 10 %. The range is the
+  Wilson interval of $k/n$, which stays sensible for small $n$: 4 out of 4 gives 60–100 %.
+- **Depth of the last ★ paper**: the rank $d$ of the deepest of your $k$ ★ papers, as a share of the list. The
+  good papers reach at least that deep; if the $k$ ★ papers were spread at random over the first $D$ of the
+  list, $D$ would be below $d / 0.1^{1/k}$ with 90 % confidence, which is the top of the range. With one ★ paper
+  the range is wide; with twenty it is narrow.
+
+The line pools the last three lists that have the measure: their pairs or ★ papers together, or for the depth,
+the average. For numbers, the command `zenith-papers evaluate`
 ([Command line](command-line.md#the-model)) measures the ranking on your own ratings.

@@ -8,6 +8,11 @@ the data format may still change (the database is migrated automatically, after 
 ### Added
 - The copies of the database saved before an update or a restore no longer pile up in the data folder: Zenith
   deletes them after 30 days, and the Training data page shows them (number and size) with **Delete copies**.
+- **Is the ranking getting better?** On the Stats page, three charts follow the ranking list by list: the
+  pairs of rated papers in the right order, the share of your ★ papers in the top 10 % (or 20 %) of their list,
+  and how far down the last ★ paper was. Each list has a 90 % range that shows how sure its number is, and a
+  line pools the last three lists. Three tiles at the top give the latest values. The lists are numbered 1, 2,
+  3 … in the order they were made, as on the Training data page.
 
 ### Changed
 - **A shorter wait for the first list**: Zenith downloads its language models in the background from the
@@ -16,6 +21,9 @@ the data format may still change (the database is migrated automatically, after 
   models"; a list started meanwhile waits for what is left, with its progress at the top.
 - A list of the latest announcement downloads fewer pages from arXiv (its RSS feed lists that announcement
   exactly).
+- Lists in which you rated nothing are deleted when you make a new list and when Zenith starts; the latest
+  list stays, for **Resume last list**. The database file is then compacted if more than a tenth of it is
+  unused space.
 
 ### Fixed
 - When arXiv turned requests away ("HTTP Error 429: Too Many Requests"), Zenith gave up after a few quick

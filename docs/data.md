@@ -31,6 +31,12 @@ the new one.
 Using Zenith on two computers in turn works the same way, with a backup each time you switch. Ratings made on
 both computers in between cannot be merged: the restored backup replaces everything.
 
+## Lists
+
+Zenith keeps every list in which you rated at least one paper. A list in which you rated nothing is deleted when
+you make a new list and when Zenith starts, except the latest one, which **Resume last list** opens. The
+database file is then compacted if more than a tenth of it is unused space.
+
 ## Copies of the database
 
 Zenith saves a complete copy of the database in the data folder before two kinds of change:

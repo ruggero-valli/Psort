@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import (__version__, authors, backup, bibfiles, config, db, embed, fetch, imports, jobs, learn, paths,
-               ranker, schedule, updates)
+               quality, ranker, schedule, updates)
 
 CFG = config.load()                                # paths only: no database is opened on import
 WEB = Path(__file__).with_name("web")
@@ -24,8 +24,11 @@ MODEL_FILE = learn.model_path(CFG["data"]["db"])   # test mode has its own model
 
 @asynccontextmanager
 async def lifespan(app):
-    config.apply(CFG, con())
+    c = con()
+    config.apply(CFG, c)
     db.delete_copies(CFG["data"]["db"], older_than_days=db.COPY_DAYS)   # the database opened: old copies can go
+    db.delete_unrated_lists(c)
+    db.compact(c)
     yield
 
 
@@ -267,6 +270,8 @@ def make_list(req, progress=jobs.no_progress):
     lid = create_list(c, "daily", scored, min(days), max(days),
                       explore_every=CFG.get("ranking", {}).get("explore_every", 10),
                       version=model.version if model else ranker.MODEL_VERSION)
+    db.delete_unrated_lists(c)                 # the lists left without a rating for this one
+    db.compact(c)
     return list_payload(c, lid, {"hidden_seen": hidden, "warnings": warnings, "listings": days})
 
 
@@ -478,27 +483,32 @@ def stats():
         tier = {pid: t for pid, (t, _) in lab.get(L["id"], {}).items()}
         if not tier:
             continue
-        items = c.execute("SELECT paper_id, position, explore FROM list_items WHERE list_id = ? "
+        items = c.execute("SELECT paper_id, position, score, explore FROM list_items WHERE list_id = ? "
                           "ORDER BY position", (L["id"],)).fetchall()
         viewed, last = c.execute("SELECT COUNT(DISTINCT position), MAX(position) FROM views WHERE list_id = ?",
                                  (L["id"],)).fetchone()
-        right, pairs = ranking_pairs(items, tier)
+        star_ranks = sorted(rank + 1 for rank, r in enumerate(model_order(items))
+                            if tier.get(r["paper_id"]) == learn.STAR)
         lists.append({
             "id": L["id"], "created_at": L["created_at"], "date_from": L["date_from"],
             "date_to": L["date_to"], "model": L["model"], "n": len(items), "viewed": viewed,
             "viewed_to": 0 if last is None else last + 1,         # positions 0 .. viewed_to - 1 were reached
-            "voted": len(tier), "pairs": pairs, "pairs_right": right,
+            "voted": len(tier), "rated": rated_of(items, tier), "star_ranks": star_ranks,
+            "star_depths": [(k - 1) / len(items) for k in star_ranks],
             "star_pos": [r["position"] for r in items if tier.get(r["paper_id"]) == learn.STAR],
             "vote_pos": {v: [r["position"] for r in items if tier.get(r["paper_id"]) == v] for v in VOTES},
             "explore_votes": {v: sum(r["explore"] and tier.get(r["paper_id"]) == v for r in items)
                               for v in (*VOTES, learn.STAR)},
         })
+    quality.add_measures(lists)
+    for l in lists:
+        del l["rated"], l["star_depths"]
     votes = {r[0]: r[1] for r in c.execute("SELECT paper_id, vote FROM votes WHERE undone_at IS NULL")}
     model = learn.load_model(MODEL_FILE)
     per_day = c.execute("SELECT substr(created_at, 1, 10) AS d, COUNT(*) FROM votes "
                         "WHERE undone_at IS NULL GROUP BY d ORDER BY d").fetchall()
     lib = dict(c.execute("SELECT source, COUNT(DISTINCT paper_id) FROM active_library GROUP BY source").fetchall())
-    return {"lists": lists, "model": model.meta if model else None,
+    return {"lists": lists, "window": quality.WINDOW, "model": model.meta if model else None,
             "model_version": model.version if model else None,
             "totals": {"votes": len(votes), "stars": len(stars),
                        "votes_by_value": {v: sum(x == v and p not in stars for p, x in votes.items())
@@ -509,17 +519,15 @@ def stats():
             "tastes": tastes(c, lab), "time": sorting_time(c)}
 
 
-def ranking_pairs(items, tier):
-    """(pairs in the right order, pairs): rated papers of a list in different tiers, the higher tier placed
-    first? Exploration papers are left out (their place is drawn at random)."""
-    rated = [(r["position"], tier[r["paper_id"]]) for r in items if not r["explore"] and r["paper_id"] in tier]
-    right = pairs = 0
-    for k, (pa, ta) in enumerate(rated):
-        for pb, tb in rated[k + 1:]:
-            if ta != tb:
-                pairs += 1
-                right += (pa < pb) == (ta > tb)
-    return right, pairs
+def rated_of(items, tier):
+    """[(position, tier)] of the rated papers of a list, for the pairs in the right order. Exploration
+    papers are left out (their place is drawn at random)."""
+    return [(r["position"], tier[r["paper_id"]]) for r in items if not r["explore"] and r["paper_id"] in tier]
+
+
+def model_order(items):
+    """The items of a list as the model ranked them (by score): an exploration paper at its own rank."""
+    return sorted(items, key=lambda r: (-(r["score"] if r["score"] is not None else -1e9), r["position"]))
 
 
 MAX_AUTHORS = 15                         # bigger collaborations say little about whom you like to read
@@ -676,9 +684,7 @@ def delete_list(list_id: int):
     c = con()
     if c.execute("SELECT 1 FROM lists WHERE id = ?", (list_id,)).fetchone() is None:
         raise HTTPException(404, "no such list")
-    for t in ("votes", "opens", "views", "list_items", "list_meta"):
-        c.execute(f"DELETE FROM {t} WHERE list_id = ?", (list_id,))
-    c.execute("DELETE FROM lists WHERE id = ?", (list_id,))
+    db.delete_list(c, list_id)
     c.commit()
     return {"ok": True}
 

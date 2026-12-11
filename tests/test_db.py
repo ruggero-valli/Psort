@@ -209,3 +209,40 @@ def test_copies_are_listed_and_old_ones_deleted(tmp_path):
     assert not (tmp_path / "zenith.sqlite.schema3.bak-wal").exists()
     assert path.exists() and (tmp_path / "other.sqlite.schema3.bak").exists()   # only this database's copies
     assert db.delete_copies(path) == 1 and db.copies(path) == []
+
+
+def test_delete_unrated_lists(con):
+    db.upsert_paper(con, {"id": "p", "title": "T", "authors": [], "origin": "arxiv"})
+    t = "2026-12-01T10:00:00+00:00"
+
+    def new_list(kind="daily"):
+        lid = con.execute("INSERT INTO lists (created_at, kind) VALUES (?, ?)", (t, kind)).lastrowid
+        con.execute("INSERT INTO list_items (list_id, position, paper_id) VALUES (?, 0, 'p')", (lid,))
+        con.execute("INSERT INTO list_meta (list_id, value) VALUES (?, '{}')", (lid,))
+        con.execute("INSERT INTO views (list_id, paper_id, position, shown_at) VALUES (?, 'p', 0, ?)", (lid, t))
+        return lid
+
+    voted, starred, undone, empty, daily, search = [new_list() for _ in range(5)] + [new_list("search")]
+    con.execute("INSERT INTO votes (list_id, paper_id, vote, created_at) VALUES (?, 'p', 1, ?)", (voted, t))
+    con.execute("INSERT INTO opens (list_id, paper_id, kind, created_at) VALUES (?, 'p', 'star', ?)", (starred, t))
+    con.execute("INSERT INTO votes (list_id, paper_id, vote, created_at, undone_at) VALUES (?, 'p', 1, ?, ?)",
+                (undone, t, t))
+    assert db.delete_unrated_lists(con) == 2                    # the latest (search) and latest daily list stay
+    assert [r[0] for r in con.execute("SELECT id FROM lists ORDER BY id")] == [voted, starred, daily, search]
+    for table in ("list_items", "list_meta", "views"):
+        assert {r[0] for r in con.execute(f"SELECT list_id FROM {table}")} == {voted, starred, daily, search}
+    assert con.execute("SELECT COUNT(*) FROM votes").fetchone()[0] == 1   # the undone vote went with its list
+    assert db.delete_unrated_lists(con) == 0
+
+
+def test_compact(con):
+    db.upsert_paper(con, {"id": "p", "title": "T", "authors": [], "origin": "arxiv"})
+    assert not db.compact(con)                                  # nothing to give back
+    lid = con.execute("INSERT INTO lists (created_at, kind) VALUES ('t', 'daily')").lastrowid
+    con.executemany("INSERT INTO list_meta (list_id, value) VALUES (?, ?)", [(lid, "x" * 400_000)])
+    con.commit()
+    con.execute("DELETE FROM list_meta")
+    con.commit()
+    assert con.execute("PRAGMA freelist_count").fetchone()[0] > 0
+    assert db.compact(con)
+    assert con.execute("PRAGMA freelist_count").fetchone()[0] == 0

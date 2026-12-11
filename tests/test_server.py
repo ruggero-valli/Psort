@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from conftest import DIM
-from zenith_papers import embed, learn, server
+from zenith_papers import embed, learn, quality, server
 
 WEEK = {"date_from": "2026-11-02", "date_to": "2026-11-06"}
 
@@ -194,6 +194,8 @@ def test_stats(client):
     order = sorted([(pos[w.interesting[1]], 4), (pos[w.interesting[0]], 3), (pos[w.boring[1]], 2), (pos[w.boring[0]], 1)])
     right = sum(ta > tb for k, (_, ta) in enumerate(order) for _, tb in order[k + 1:])
     assert (l["pairs"], l["pairs_right"]) == (6, right)
+    assert "acc" not in l                                     # too few pairs for an accuracy
+    assert len(l["star_ranks"]) == 1 and l["top10"] in (0, 1) and len(l["depth_range"]) == 2
     cats = {c["category"]: c for c in s["tastes"]["categories"]}
     assert cats["astro-ph.SR"] == {"category": "astro-ph.SR", "rated": 2, "liked": 2, "stars": 1}
     assert cats["astro-ph.CO"]["liked"] == 0
@@ -210,7 +212,15 @@ def test_stats(client):
 def test_ranking_pairs_skip_exploration():
     items = [{"position": 0, "paper_id": "a", "explore": 0}, {"position": 1, "paper_id": "b", "explore": 1},
              {"position": 2, "paper_id": "c", "explore": 0}, {"position": 3, "paper_id": "d", "explore": 0}]
-    assert server.ranking_pairs(items, {"a": 1, "b": 4, "c": 3, "d": 3}) == (0, 2)   # a below c and d; b skipped
+    rated = server.rated_of(items, {"a": 1, "b": 4, "c": 3, "d": 3})
+    assert quality.pairs(rated) == (0, 2)                      # a below c and d; b skipped
+
+
+def test_stars_count_at_the_model_rank():
+    items = [{"position": 0, "paper_id": "a", "score": 3.0, "explore": 0},
+             {"position": 1, "paper_id": "x", "score": -5.0, "explore": 1},   # shown early, ranked last
+             {"position": 2, "paper_id": "b", "score": 2.0, "explore": 0}]
+    assert [r["paper_id"] for r in server.model_order(items)] == ["a", "b", "x"]
 
 
 @pytest.mark.parametrize("page", ["/", "/reading", "/history", "/stats", "/training", "/static/app.js", "/static/style.css"])
@@ -266,9 +276,10 @@ def test_keywords_api(client):
 
 def test_delete_list(client):
     w = client.world
-    A, B = new_list(client), new_list(client)
+    A = new_list(client)
     star(client, A, w.interesting[0])
     rate(client, A, w.boring[0], 1)
+    B = new_list(client)
     star(client, B, w.interesting[1])
     rate(client, B, w.boring[1], 1)
     client.post("/api/train")
@@ -279,6 +290,19 @@ def test_delete_list(client):
     assert client.get("/api/training").json()["stale"]            # retrained at the next list
     assert client.get(f"/api/lists/{A['list']['id']}").status_code == 404
     assert client.post(f"/api/training/list/{A['list']['id']}/delete").status_code == 404
+
+
+def test_new_list_deletes_lists_without_ratings(client):
+    w = client.world
+    A = new_list(client)
+    rate(client, A, w.boring[0], 1)
+    B = new_list(client)                                       # left without a rating
+    client.post("/api/view", json={"list_id": B["list"]["id"], "paper_id": w.boring[1], "position": 0})
+    assert client.get(f"/api/lists/{B['list']['id']}").status_code == 200   # the latest list: kept
+    C = new_list(client, include_seen=True)
+    assert client.get(f"/api/lists/{B['list']['id']}").status_code == 404
+    assert client.get(f"/api/lists/{A['list']['id']}").status_code == 200
+    assert client.get("/api/options").json()["last_list"]["id"] == C["list"]["id"]
 
 
 def test_import_bibliography_upload(client, monkeypatch):

@@ -166,7 +166,6 @@ tests/
 |---|---|---|
 | R7 ◐ | First release | 0.1.3 published (all six installers self-tested; tried by hand on Linux, Mac and Windows); left: 2–3 friends as beta, feedback through GitHub issues |
 | M8 | Daily use | 2–3 weeks of tier votes; compare with the baseline; then decide the open questions below |
-| P2 ◐ | Size | huggingface_hub and hf_xet (from tokenizers) and sympy (older onnxruntime) are removed from the installers (`cleanup_paths`); left: the release build's self-tests pass, and the installed size measured |
 | U1 ◐ | Mac: key beeps | the vote keys `preventDefault`, and in the macOS window so does every key that would only type a character outside text fields (`web/desktop.js`); left: check on a Mac |
 | S2 | Stats: judging the model | try other plots and metrics (pair accuracy, stars in the first N, NDCG over the viewed part, learning curve: train on earlier lists, test on the next) and keep the ones that say most about the ranking |
 

@@ -12,7 +12,7 @@ Download the installer for your computer from the
 | Ubuntu 22.04, Linux Mint 21, Pop!_OS 22.04 | `zenith-papers_<version>-1.ubuntu-22.04_amd64.deb` |
 | Any other Linux (Debian, Fedora, Arch, …) | `Zenith-<version>-Linux-x86_64.flatpak` |
 
-Zenith needs about 450 MB of disk: 150 MB for the app, 270 MB for its language models (downloaded the first
+Zenith needs about 450 MB of disk: 165 MB for the app, 270 MB for its language models (downloaded the first
 time you open a list), and a few tens of MB for your data.
 
 The installers are not signed with an Apple or Microsoft certificate. So

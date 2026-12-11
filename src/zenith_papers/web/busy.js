@@ -78,11 +78,12 @@ function notice(text, link) {
 
 const JOB_TITLES = {list: "Preparing a new list…", import: "Importing a bibliography…", train: "Retraining the model…"};
 
-/** Jobs started from another page (which was left meanwhile): show their progress here, and their outcome. */
+/** Jobs started from another page (which was left meanwhile): show their progress here, and their outcome.
+ *  Background jobs (models, embed: no page waits for them) are left out. */
 async function resumeJobs() {
   let running = [];
   try { running = (await (await fetch("/api/jobs")).json()).jobs; } catch (e) { return; }
-  for (const j of running) {
+  for (const j of running.filter((j) => j.kind in JOB_TITLES)) {
     busy(JOB_TITLES[j.kind] || "Working…", () => watchJob(j.id)).then((r) => {
       if (j.kind === "list" && r.list) {
         if (location.pathname === "/") location.href = "/?list=" + r.list.id;

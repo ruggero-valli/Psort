@@ -7,7 +7,7 @@ Writes OUT_DIR/<model>/model.onnx (input_ids, attention_mask -> the CLS vector, 
   bge:      BAAI/bge-base-en-v1.5 (Zenith L2-normalises the vector itself)
 The weights are stored as float16 and cast to float32 when the model is loaded (ONNX Runtime folds the
 casts): computation in float32, the same embeddings as the original models (cosine 1.00000 to the torch ones
-on 300 papers). Zenith ships them quantized to int8 by scripts/quantize_models.py (PLAN.md §2.4).
+on 300 papers). Zenith ships them quantized to int8 by scripts/quantize_models.py.
 Zenith itself runs them with onnxruntime + tokenizers (src/zenith_papers/embed.py), without torch.
 Then: scripts/quantize_models.py OUT_DIR INT8_DIR.
 """

@@ -155,6 +155,9 @@ def run(debug=False, selftest_mode=False):
     import webview
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     base = start_server()
+    if not selftest_mode:
+        from . import server
+        server.start_background_work()       # models not downloaded yet: from now, while the user sets up
     # the window's storage: test mode's own, as its list numbers are those of the copy
     webview_dir = (paths.test_dir(folder) if os.environ.get("ZENITH_TEST") == "1" else folder) / "webview"
     print(f"server at {base}; pywebview {getattr(webview, '__version__', '?')}", flush=True)

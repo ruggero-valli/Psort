@@ -57,6 +57,10 @@
     <button id="exportcsv">All ratings as CSV</button>
     <span class="hint" id="restorestatus"></span>
   </div>
+  <div class="actions" id="copies" style="display: none">
+    <span class="hint" id="copieshint"></span>
+    <button id="delcopies">Delete copies</button>
+  </div>
 </div>
 <script>
 const TIERS = [[4, "★"], [3, "👍"], [2, "～"], [1, "👎"]];
@@ -154,8 +158,16 @@ function renderBackup(b) {
   const mins = Math.max(1, Math.round(b.papers_embedded / 1000));   // ~15 papers/s on a CPU, both models
   document.getElementById("embhint").textContent =
     `A full backup is ${fmt(b.with_mb)}. The smaller one is ${fmt(b.without_mb)}: it leaves out data that ` +
-    `Zenith recomputes from the papers' text (the embeddings), which takes roughly ${mins} minute${mins > 1 ? "s" : ""} ` +
+    `Zenith recomputes from the titles and abstracts (the embeddings), which takes roughly ${mins} minute${mins > 1 ? "s" : ""} ` +
     "the first time you open a list.";
+}
+
+function renderCopies(c) {
+  document.getElementById("copies").style.display = c.n ? "" : "none";
+  const size = c.mb < 1 ? "under 1 MB" : `about ${Math.round(c.mb)} MB`;
+  document.getElementById("copieshint").textContent =
+    `${c.n} cop${c.n === 1 ? "y" : "ies"} of the database, saved before an update or a restore (${size}). ` +
+    `Zenith deletes them after ${c.days} days.`;
 }
 
 let savedKeywords = "";
@@ -184,6 +196,7 @@ document.getElementById("savekw").onclick = async () => {
 async function load() {
   const t = await (await fetch("/api/training")).json();
   renderBackup(t.backup);
+  renderCopies(t.copies);
   renderModel(t);
   renderLists(t.lists);
   renderImports(t.imports);
@@ -195,6 +208,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("backup").onclick = () => download(
     "/api/backup" + (document.getElementById("slim").checked ? "?embeddings=false" : ""), "Preparing the backup…")
     .catch((e) => tell(e.message));
+  document.getElementById("delcopies").onclick = async () => {
+    if (!await ask("Delete the copies of the database? You can no longer go back to the data as it was before " +
+                   "the last update or restore.", {ok: "Delete copies", danger: true})) return;
+    const r = await fetch("/api/copies", {method: "DELETE"});
+    if (!r.ok) { await tell(await r.text()); return; }
+    renderCopies(await r.json());
+  };
   document.getElementById("exportbib").onclick = () => download("/api/export/reading.bib", "Exporting…");
   document.getElementById("exportcsv").onclick = () => download("/api/export/ratings.csv", "Exporting…");
   document.getElementById("bibfile").onchange = async (e) => {

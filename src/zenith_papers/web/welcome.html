@@ -45,15 +45,16 @@
   <div class="step">
     <h3><span class="n">4</span>Language models</h3>
     <p class="hint">Zenith compares papers with language models that run on your computer. They are downloaded
-      once, now: about 270 MB, or 135 MB without SPECTER2. SPECTER2 makes the first rankings clearly better; you
-      can switch it off later in Settings.</p>
+      once, in the background while you fill in this page: about 270 MB, or 135 MB without SPECTER2. SPECTER2
+      makes the first rankings clearly better; you can switch it off later in Settings.</p>
     <div class="actions"><label><input type="checkbox" id="specter2" checked> use SPECTER2 (recommended)</label></div>
+    <p class="hint" id="background"></p>
   </div>
 
   <div class="step">
     <h3><span class="n">5</span>Your first list</h3>
-    <p class="hint">The first time takes a few minutes: Zenith downloads the language models and reads every paper
-      once (also those of your library). Later lists take under a minute.</p>
+    <p class="hint">The first time takes a few minutes: Zenith passes every title and abstract once through the language models
+      (your library as soon as you add it). Later lists take under a minute.</p>
     <div class="actions">
       <select id="lastn">
         <option value="1">the latest announcement</option>
@@ -124,8 +125,22 @@ async function start() {
   button.disabled = false;
 }
 
+/** The models download and the library's embeddings, which run in the background: their progress, quietly. */
+async function backgroundStatus(seen = false) {
+  const s = document.getElementById("background");
+  let jobs = [];
+  try { jobs = (await (await fetch("/api/jobs")).json()).jobs.filter((j) => j.kind === "models" || j.kind === "embed"); }
+  catch (e) { /* the next poll */ }
+  const j = jobs[0];
+  s.className = "hint" + (!j && seen ? " ok" : "");
+  s.textContent = j ? "In the background: " + j.stage + (j.total ? ` · ${j.done} / ${j.total}${j.unit ? " " + j.unit : ""}` : "") + "…"
+                    : seen ? "✓ Ready" : "";
+  setTimeout(() => backgroundStatus(seen || !!j), j ? 1000 : 3000);
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   nav("/welcome");
+  backgroundStatus();
   const S = await (await fetch("/api/settings")).json();
   picker = categoryPicker(S.values.arxiv.categories);
   document.getElementById("categories").replaceChildren(picker.node);

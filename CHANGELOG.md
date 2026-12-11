@@ -3,6 +3,26 @@
 All notable changes. Versions follow [Semantic Versioning](https://semver.org); while the version is 0.x,
 the data format may still change (the database is migrated automatically, after saving a copy).
 
+## [Unreleased]
+
+### Added
+- The copies of the database saved before an update or a restore no longer pile up in the data folder: Zenith
+  deletes them after 30 days, and the Training data page shows them (number and size) with **Delete copies**.
+
+### Changed
+- **A shorter wait for the first list**: Zenith downloads its language models in the background from the
+  moment it first starts (and after an update that brings new ones), and reads a bibliography with them as soon
+  as it is added, while you fill in the welcome page. The welcome page shows the progress under "Language
+  models"; a list started meanwhile waits for what is left, with its progress at the top.
+- A list of the latest announcement downloads fewer pages from arXiv (its RSS feed lists that announcement
+  exactly).
+
+### Fixed
+- When arXiv turned requests away ("HTTP Error 429: Too Many Requests"), Zenith gave up after a few quick
+  retries. It now waits longer between attempts (up to about six minutes in all, or as long as arXiv asks),
+  says so at the top of the window, and never sends two requests at once (a bibliography import and a new list
+  running together).
+
 ## [0.3.0] — 2026-12-11
 
 ### Changed

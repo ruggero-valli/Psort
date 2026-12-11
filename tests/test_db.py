@@ -189,3 +189,23 @@ def test_backup_copies_are_single_files(tmp_path):
     db.connect(path).close()
     bak = tmp_path / "old.sqlite.schema0.bak"
     assert sqlite3.connect(bak).execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+
+
+def test_copies_are_listed_and_old_ones_deleted(tmp_path):
+    import os
+    import time
+    path = tmp_path / "zenith.sqlite"
+    db.connect(path).close()
+    old = tmp_path / "zenith.sqlite.schema3.bak"
+    new = tmp_path / "zenith.sqlite.before-restore-20261211-120000.bak"
+    for f in (old, new, tmp_path / "zenith.sqlite.schema3.bak-wal", tmp_path / "other.sqlite.schema3.bak"):
+        f.write_bytes(b"x" * 10)
+    month_ago = time.time() - (db.COPY_DAYS + 1) * 86400
+    os.utime(old, (month_ago, month_ago))
+    assert db.copies(path) == [old, new]
+    assert db.copies_size(path) == (2, 20)
+    assert db.delete_copies(path, older_than_days=db.COPY_DAYS) == 1
+    assert db.copies(path) == [new]
+    assert not (tmp_path / "zenith.sqlite.schema3.bak-wal").exists()
+    assert path.exists() and (tmp_path / "other.sqlite.schema3.bak").exists()   # only this database's copies
+    assert db.delete_copies(path) == 1 and db.copies(path) == []

@@ -8,6 +8,8 @@
 """
 import fnmatch
 import re
+from contextlib import contextmanager
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -25,6 +27,41 @@ NS = {"a": "http://www.w3.org/2005/Atom",
       "os": "http://a9.com/-/spec/opensearch/1.1/"}
 
 _last_request = [0.0]
+_request_lock = threading.Lock()        # one request at a time, also across threads (imports, lists)
+_waits = threading.local()              # report_waits(): this thread's callback for waits after refusals
+
+# When arXiv refuses a request for a while (429 Too Many Requests, 503 Service Unavailable), wait this long
+# before each further attempt, unless it says how long (Retry-After, at most MAX_RETRY_AFTER s).
+BUSY_WAITS = (15, 30, 60, 120, 120)
+MAX_RETRY_AFTER = 300
+BUSY = (429, 503)
+TRANSIENT = (500, 502, 504)
+
+
+@contextmanager
+def report_waits(callback):
+    """While in this block, waits for arXiv in this thread are announced as callback(message)."""
+    _waits.callback = callback
+    try:
+        yield
+    finally:
+        _waits.callback = None
+
+
+def _announce_wait(message):
+    callback = getattr(_waits, "callback", None)
+    if callback:
+        callback(message)
+    else:
+        print(message, flush=True)
+
+
+def _retry_after(err):
+    """Seconds arXiv asks to wait (Retry-After in seconds), or None."""
+    try:
+        return min(MAX_RETRY_AFTER, max(1, int(err.headers.get("Retry-After"))))
+    except (TypeError, ValueError, AttributeError):
+        return None
 
 
 def use_system_certificates():
@@ -39,22 +76,45 @@ def use_system_certificates():
 
 
 def _get(url, cfg, retries=4):
-    """HTTP GET respecting arXiv's rate limit, with retries on transient errors."""
+    """HTTP GET respecting arXiv's rate limit (delay_seconds between the end of one request and the start
+    of the next), with retries on transient errors; when arXiv refuses requests for a while (429, 503),
+    up to len(BUSY_WAITS) more attempts, further and further apart."""
     delay = cfg["arxiv"]["delay_seconds"]
-    for attempt in range(retries):
-        wait = _last_request[0] + delay - time.monotonic()
-        if wait > 0:
+    attempt = busy = 0
+    while True:
+        with _request_lock:
+            wait = _last_request[0] + delay - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            req = urllib.request.Request(url, headers={"User-Agent": cfg["arxiv"]["user_agent"]})
+            t0 = time.monotonic()
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                if e.code not in BUSY + TRANSIENT:
+                    print(f"arXiv request failed: {e!r} ({url[:200]})", flush=True)
+                    raise
+                error = e
+            except (urllib.error.URLError, TimeoutError) as e:
+                error = e
+            finally:
+                _last_request[0] = time.monotonic()
+        # in the log (zenith.log in the data folder of the Windows app), to find out why arXiv failed
+        print(f"arXiv request failed after {_last_request[0] - t0:.1f} s: {error!r} ({url[:200]})", flush=True)
+        if getattr(error, "code", None) in BUSY:
+            if busy == len(BUSY_WAITS):
+                raise error
+            wait = _retry_after(error) or BUSY_WAITS[busy]
+            busy += 1
+            _announce_wait(f"arXiv is busy; trying again in {wait} s")
             time.sleep(wait)
-        _last_request[0] = time.monotonic()
-        req = urllib.request.Request(url, headers={"User-Agent": cfg["arxiv"]["user_agent"]})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return r.read()
-        except (urllib.error.URLError, TimeoutError) as e:
-            if attempt == retries - 1:
-                raise
-            time.sleep(delay * (attempt + 2))
-    raise RuntimeError("unreachable")
+            _announce_wait(f"arXiv is busy; trying again (attempt {busy + 1} of {len(BUSY_WAITS) + 1})")
+        else:
+            attempt += 1
+            if attempt == retries:
+                raise error
+            time.sleep(delay * (attempt + 1))
 
 
 def split_id(raw):

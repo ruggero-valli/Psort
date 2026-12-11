@@ -1,4 +1,6 @@
 """The JSON API, end to end on the synthetic database (no network, no language models)."""
+from datetime import timedelta
+
 import numpy as np
 import pytest
 
@@ -380,3 +382,41 @@ def test_theme_is_set_in_every_page(client):
     assert '<html data-theme="dark"' in client.get("/stats").text
     r = client.put("/api/settings", json={"app": {"theme": "pink"}})
     assert r.status_code == 400 and "system, light or dark" in r.json()["detail"]
+
+
+def test_latest_announcement_from_the_rss_feed_alone(client, monkeypatch):
+    """The RSS feed lists the latest announcement exactly: no query by submission date for it."""
+    from zenith_papers import fetch, schedule
+    latest = schedule.recent_listings(1)[0]
+    ranges = []
+    monkeypatch.setattr(fetch, "fetch_latest", lambda con, cfg, progress=None: (latest, []))
+    monkeypatch.setattr(fetch, "fetch_range", lambda con, cfg, a, b, progress=None: ranges.append((a, b)) or 0)
+    client.post("/api/lists", json={"last": 1})
+    assert ranges == []
+    client.post("/api/lists", json={"last": 3})
+    assert len(ranges) == 1 and ranges[0][1] < latest
+    # the feed still shows an older announcement: the latest one is found by submission date too
+    monkeypatch.setattr(fetch, "fetch_latest", lambda con, cfg, progress=None: (latest - timedelta(days=1), []))
+    client.post("/api/lists", json={"last": 1})
+    assert len(ranges) == 2
+
+
+def test_new_list_when_arxiv_refuses_requests(client, monkeypatch):
+    import urllib.error
+
+    from zenith_papers import fetch
+
+    def busy(*args, **kw):
+        raise urllib.error.HTTPError("http://x", 429, "Too Many Requests", {}, None)
+    monkeypatch.setattr(fetch, "fetch_range", busy)
+    r = client.post("/api/lists", json=WEEK)
+    assert r.status_code == 503 and "try again later" in r.json()["detail"]
+
+
+def test_copies_of_the_database_are_shown_and_deleted(client, tmp_path):
+    assert client.get("/api/training").json()["copies"]["n"] == 0
+    (tmp_path / "t.sqlite.schema4.bak").write_bytes(b"x" * 2_000_000)
+    c = client.get("/api/training").json()["copies"]
+    assert c["n"] == 1 and c["mb"] == 2.0 and c["days"] == 30
+    assert client.delete("/api/copies").json()["n"] == 0
+    assert not (tmp_path / "t.sqlite.schema4.bak").exists()

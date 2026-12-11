@@ -88,3 +88,50 @@ def test_running_jobs_are_listed_and_a_second_list_follows_the_first(client, mon
     release.set()
     assert follow(client, type("R", (), {"status_code": 200, "json": lambda self: {"job": first}})())["state"] == "done"
     assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_background_work_downloads_missing_models(client, monkeypatch):
+    from zenith_papers import embed, server
+    monkeypatch.setattr(embed, "missing_files", lambda name: {})
+    assert server.start_background_work() is None             # all there: nothing to do
+    monkeypatch.setattr(embed, "missing_files", lambda name: {"model.onnx": (1, "x")})
+    fetched, embedded = [], []
+
+    def ensure(name, progress=None):
+        fetched.append(name)
+        progress(1, 2)
+        if name == "bge":                                     # meanwhile the welcome page switches SPECTER2 off
+            server.CFG["embedding"] = {"specter2": False}
+    monkeypatch.setattr(embed, "ensure_files", ensure)
+    monkeypatch.setattr(server, "embed_new", lambda c, progress: embedded.append(1))
+    monkeypatch.setitem(server.CFG, "embedding", {"specter2": True})
+    job = server.start_background_work()
+    j = follow(client, type("R", (), {"status_code": 200, "json": lambda self: {"job": job.id}})())
+    assert j["state"] == "done" and j["kind"] == "models"
+    assert fetched == ["bge"] and embedded == [1]
+
+
+def test_import_job_starts_computing_embeddings(client, monkeypatch):
+    from zenith_papers import fetch, server
+    monkeypatch.setattr(fetch, "fetch_ids", lambda con, cfg, ids, progress=None: set())
+    ran = threading.Event()
+    monkeypatch.setattr(server, "embed_new", lambda c, progress=None, ids=(): ran.set())
+    bib = "@article{a, title={Tidal locking}, author={Doe, Jane}, eprint={2301.00001}, year=2023}"
+    j = follow(client, client.post("/api/jobs/import?name=mine.bib", content=bib.encode()))
+    assert j["state"] == "done" and ran.wait(5)
+
+
+def test_a_list_waiting_for_the_embeddings_shows_their_progress(client, monkeypatch):
+    from zenith_papers import ranker, server
+    monkeypatch.setattr(server.embed, "embed_missing", lambda *a, **kw: None)
+    ranker._lock.acquire()                                    # a background job is computing embeddings
+    gate = threading.Event()
+    bg = jobs.start("embed", lambda job: (job.progress("Computing embeddings (bge)", 5, 9), gate.wait(5)))
+    seen = []
+    waiter = threading.Thread(target=server.embed_new, args=(None, lambda *a, **kw: seen.append(a)))
+    waiter.start()
+    time.sleep(0.8)
+    ranker._lock.release()
+    waiter.join(5)
+    gate.set()
+    assert ("Computing embeddings (bge)", 5, 9, "") in seen and bg.kind == "embed"

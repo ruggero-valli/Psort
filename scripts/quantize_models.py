@@ -6,7 +6,7 @@ IN_DIR/<model>/model.onnx and tokenizer.json as written by export_onnx.py (float
 OUT_DIR/<model>/model.onnx with the weights of the matrix products in int8 (dynamic quantization; activations
 stay float32) and the other large weights (word and position embeddings) stored as float16, as in IN_DIR (so
 they are exactly the original values), and a copy of tokenizer.json. Embedding is about twice as fast on a
-CPU and the download smaller, for `zenith-papers evaluate` numbers 1-2 points lower (PLAN.md §2.4). Quantizing
+CPU and the download smaller, for `zenith-papers evaluate` numbers 1-2 points lower. Quantizing
 the word embeddings as well would make the download smaller still, with about the same numbers.
 Then: upload OUT_DIR/<model>/<file> as <model>-<file> to a new GitHub release and update embed.RELEASE and
 embed.MODEL_FILES (sizes and SHA-256 are printed).

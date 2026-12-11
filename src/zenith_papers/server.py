@@ -25,6 +25,7 @@ MODEL_FILE = learn.model_path(CFG["data"]["db"])   # test mode has its own model
 @asynccontextmanager
 async def lifespan(app):
     config.apply(CFG, con())
+    db.delete_copies(CFG["data"]["db"], older_than_days=db.COPY_DAYS)   # the database opened: old copies can go
     yield
 
 
@@ -153,11 +154,39 @@ class NewList(BaseModel):
     include_seen: bool = False
 
 
+BACKGROUND = ("models", "embed")         # jobs that run on their own, without a page waiting for them
+
+
 def embed_new(c, progress=jobs.no_progress, ids=()):
     """Compute the missing embeddings of `ids`, the library and the lists (new papers, or all after
-    restoring a backup without them)."""
-    with ranker._lock:
-        embed.embed_missing(c, embed.active_models(CFG), chunk=64, progress=progress, ids=ids)
+    restoring a backup without them); bge first, which search and keywords need. While another job is
+    computing embeddings, wait for it and show its progress."""
+    while not ranker._lock.acquire(timeout=0.5):
+        other = [j for j in jobs.running() if j.kind in BACKGROUND and j.progress != progress]
+        if other:
+            progress(other[0].stage, other[0].done, other[0].total, other[0].unit)
+    try:
+        names = sorted(embed.active_models(CFG), key=lambda name: name != "bge")
+        embed.embed_missing(c, names, chunk=64, progress=progress, ids=ids)
+    finally:
+        ranker._lock.release()
+
+
+def start_background_work():
+    """When language models in use are not downloaded yet (first start, new model files): download them in
+    the background, then compute the missing embeddings of the library and the lists, so the next list
+    waits for less. Returns the job, or None if all models are there."""
+    if not any(embed.missing_files(name) for name in embed.active_models(CFG)):
+        return None
+    return jobs.start("models", prepare_models)
+
+
+def prepare_models(job):
+    for name in ("bge", "specter2"):
+        if name in embed.active_models(CFG):    # asked each time: the welcome page may switch SPECTER2 off
+            embed.ensure_files(name, lambda mb, total: job.progress(f"Downloading the {name} model", mb, total,
+                                                                    unit="MB"))
+    embed_new(con(), job.progress)
 
 
 @app.post("/api/lists")
@@ -189,17 +218,25 @@ def make_list(req, progress=jobs.no_progress):
 
     warnings = []
     try:
-        latest = schedule.recent_listings(1)[0]
-        if latest in listings:
-            progress("Fetching the latest announcement from arXiv")
-            fetch.fetch_latest(c, CFG, progress=lambda d, t: progress("Fetching the latest announcement from arXiv", d, t))
-        lo = min(listings) - timedelta(days=7)
-        hi = min(max(listings), fetch.today_utc())
-        progress("Fetching papers from arXiv")
-        fetch.fetch_range(c, CFG, lo, hi, progress=lambda d, t: progress("Fetching papers from arXiv", d, t))
-        db.merge_doi_duplicates(c)
+        with fetch.report_waits(progress):
+            latest, announced = schedule.recent_listings(1)[0], None
+            if latest in listings:
+                progress("Fetching the latest announcement from arXiv")
+                announced, _ = fetch.fetch_latest(
+                    c, CFG, progress=lambda d, t: progress("Fetching the latest announcement from arXiv", d, t))
+            # the RSS feed lists the latest announcement exactly; the others are found by submission date
+            rest = [d for d in listings if d != announced]
+            if rest:
+                lo = min(rest) - timedelta(days=7)
+                hi = min(max(rest), fetch.today_utc())
+                progress("Fetching papers from arXiv")
+                fetch.fetch_range(c, CFG, lo, hi, progress=lambda d, t: progress("Fetching papers from arXiv", d, t))
+            db.merge_doi_duplicates(c)
     except Exception as e:
         # without them the list would hold only the papers already in the database
+        if getattr(e, "code", None) in fetch.BUSY:
+            raise HTTPException(503, f"arXiv refuses requests from your network for now ({e}). Please try "
+                                     "again later.")
         raise HTTPException(502, f"Could not download the papers from arXiv ({e}). Check your internet "
                                  "connection and try again; if arXiv is busy, try again in a few minutes.")
 
@@ -561,7 +598,12 @@ def training():
             "stale": not learn.is_current(model, c, embed.active_models(CFG), CFG),
             "n_pairs_now": len(learn.all_pairs(c, used)),
             "library_active": c.execute("SELECT COUNT(DISTINCT paper_id) FROM active_library").fetchone()[0],
-            "backup": backup_estimate(c)}
+            "backup": backup_estimate(c), "copies": copies_info()}
+
+
+def copies_info():
+    n, size = db.copies_size(CFG["data"]["db"])
+    return {"n": n, "mb": round(size / 1e6, 1), "days": db.COPY_DAYS}
 
 
 def backup_estimate(c):
@@ -702,7 +744,13 @@ async def import_bibliography(request: Request, name: str = "bibliography.bib", 
 @app.post("/api/jobs/import")
 async def import_job(request: Request, name: str = "bibliography.bib", complete: bool = True):
     text = (await request.body()).decode("utf-8-sig", errors="replace")
-    return {"job": jobs.start("import", lambda job: import_text(text, name, complete, job.progress)).id}
+
+    def work(job):
+        rep = import_text(text, name, complete, job.progress)
+        # the embeddings of the new library papers, meanwhile, so the next list waits for less
+        jobs.start("embed", lambda job: embed_new(con(), job.progress))
+        return rep
+    return {"job": jobs.start("import", work).id}
 
 
 @app.get("/api/jobs")
@@ -723,8 +771,9 @@ def import_text(text, name, complete=True, progress=jobs.no_progress):
     c = con()
     progress(f"Reading {name}")
     try:
-        rep = imports.import_file(c, CFG, text=text, name=name, complete=complete,
-                                  progress=lambda d, t: progress("Completing the entries from arXiv", d, t))
+        with fetch.report_waits(progress):
+            rep = imports.import_file(c, CFG, text=text, name=name, complete=complete,
+                                      progress=lambda d, t: progress("Completing the entries from arXiv", d, t))
     except bibfiles.BibTeXError as e:
         raise HTTPException(400, f"could not read {name}: {e}")
     if not rep["in_library"]:
@@ -759,6 +808,13 @@ async def restore_backup(request: Request):
             raise HTTPException(400, str(e))
     ranker._cache.clear()
     return {"manifest": manifest}
+
+
+@app.delete("/api/copies")
+def delete_copies():
+    """Delete the copies of the database saved before a format change or a restore."""
+    db.delete_copies(CFG["data"]["db"])
+    return copies_info()
 
 
 @app.get("/api/export/reading.bib")

@@ -10,6 +10,7 @@ The model files are downloaded once into paths.models_dir() (MODEL_FILES: URL, s
 other model files differ: new model files come with a database migration that deletes the stored embeddings.
 """
 import hashlib
+import threading
 import time
 import urllib.request
 
@@ -41,6 +42,8 @@ MODEL_FILES = {
 }
 
 _loaded = {}
+_download_locks = {}                     # {model: Lock}, held while its files are downloaded
+_downloading = {}                       # {model: (done MB, total MB)} of the download in progress
 
 
 class ModelUnavailable(RuntimeError):
@@ -55,17 +58,40 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def missing_files(name):
+    """The model's files that are not downloaded yet (or not completely): {file: (size, sha256)}."""
+    folder = paths.models_dir() / name
+    return {f: v for f, v in MODEL_FILES.get(name, {}).items()
+            if not (folder / f).exists() or (folder / f).stat().st_size != v[0]}
+
+
 def ensure_files(name, progress=None):
     """The model's folder, after downloading the files that are missing (checked by size and SHA-256).
-    progress(done_mb, total_mb) while downloading, from 0."""
+    progress(done_mb, total_mb) while downloading, from 0. One download per model at a time: a second
+    caller waits for it, with the same progress, and then finds the files there."""
+    lock = _download_locks.setdefault(name, threading.Lock())
+    while not lock.acquire(timeout=0.5):
+        if progress and name in _downloading:
+            progress(*_downloading[name])
+    try:
+        return _download(name, progress)
+    finally:
+        _downloading.pop(name, None)
+        lock.release()
+
+
+def _download(name, progress):
     folder = paths.models_dir() / name
     folder.mkdir(parents=True, exist_ok=True)
-    files = MODEL_FILES.get(name, {})
-    missing = {f: v for f, v in files.items()
-               if not (folder / f).exists() or (folder / f).stat().st_size != v[0]}
+    missing = missing_files(name)
     total, done = sum(v[0] for v in missing.values()), 0
-    if missing and progress:
-        progress(0, total // 1_000_000)
+
+    def report():
+        _downloading[name] = (done // 1_000_000, total // 1_000_000)
+        if progress:
+            progress(*_downloading[name])
+    if missing:
+        report()
     for fname, (size, sha) in missing.items():
         part = folder / (fname + ".part")
         try:
@@ -73,8 +99,7 @@ def ensure_files(name, progress=None):
                 while block := r.read(1 << 20):
                     out.write(block)
                     done += len(block)
-                    if progress:
-                        progress(done // 1_000_000, total // 1_000_000)
+                    report()
         except OSError as e:
             part.unlink(missing_ok=True)
             raise ModelUnavailable(f"could not download the {name} model ({e}); check the internet connection")
@@ -143,6 +168,9 @@ def embed_missing(con, names=MODELS, chunk=512, progress=None, ids=None):
         con.execute("CREATE TEMP TABLE IF NOT EXISTS embed_wanted (id TEXT PRIMARY KEY)")
         con.execute("DELETE FROM embed_wanted")
         con.executemany("INSERT OR IGNORE INTO embed_wanted VALUES (?)", [(i,) for i in ids])
+        # end this transaction: inside it, the reads below would see the database as it is now, and writing
+        # the embeddings after another connection's writes (papers fetched meanwhile) would fail at once
+        con.commit()
         scope = ("AND (id IN (SELECT id FROM embed_wanted) OR id IN (SELECT paper_id FROM library) "
                  "OR id IN (SELECT paper_id FROM list_items))")
     else:

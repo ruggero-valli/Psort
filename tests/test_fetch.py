@@ -177,3 +177,48 @@ def test_in_categories():
     assert fetch.in_categories(["astro-ph.GA"], ["astro-ph.GA", "gr-qc"])
     assert not fetch.in_categories(["astro-ph.CO"], ["astro-ph.GA"])
     assert not fetch.in_categories([], ["astro-ph*"])
+
+
+def _http_error(code, retry_after=None):
+    headers = {"Retry-After": str(retry_after)} if retry_after is not None else {}
+    return urllib.error.HTTPError("http://x", code, "refused", headers, None)
+
+
+def test_get_waits_when_arxiv_is_busy(monkeypatch):
+    """429/503: more attempts, further apart (or as long as arXiv asks), announced to the waiting job."""
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"ok"
+
+    answers = [_http_error(429), _http_error(503, retry_after=7), _http_error(429, retry_after=99999)]
+    sleeps, said = [], []
+
+    def urlopen(req, timeout):
+        if answers:
+            raise answers.pop(0)
+        return Resp()
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(fetch.time, "sleep", sleeps.append)
+    with fetch.report_waits(said.append):
+        assert fetch._get("http://x", CFG) == b"ok"
+    assert sleeps == [fetch.BUSY_WAITS[0], 7, fetch.MAX_RETRY_AFTER]
+    assert said[0] == f"arXiv is busy; trying again in {fetch.BUSY_WAITS[0]} s"
+    assert said[1] == f"arXiv is busy; trying again (attempt 2 of {len(fetch.BUSY_WAITS) + 1})"
+
+    calls = []
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", lambda req, timeout: calls.append(1) or (_ for _ in ()).throw(
+        _http_error(429)))
+    with pytest.raises(urllib.error.HTTPError):
+        fetch._get("http://x", CFG)
+    assert len(calls) == len(fetch.BUSY_WAITS) + 1
+
+
+def test_get_does_not_retry_client_errors(monkeypatch):
+    calls = []
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", lambda req, timeout: calls.append(1) or (_ for _ in ()).throw(
+        _http_error(400)))
+    monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
+    with pytest.raises(urllib.error.HTTPError):
+        fetch._get("http://x", CFG)
+    assert len(calls) == 1

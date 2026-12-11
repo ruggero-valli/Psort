@@ -5,6 +5,7 @@ otherwise "doi:<doi>" or "zot:<hash>" for library items that are not on arXiv.
 """
 import json
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -246,6 +247,36 @@ def save_copy(con, path):
     con.backup(dst)
     dst.execute("PRAGMA journal_mode = DELETE")
     dst.close()
+
+
+COPY_DAYS = 30   # copies saved before a format change or a restore are deleted after this many days
+
+
+def copies(path):
+    """The copies saved next to the database `path` (<name>.schemaN.bak, <name>.before-restore-<time>.bak),
+    oldest first."""
+    path = Path(path)
+    return sorted(path.parent.glob(f"{path.name}.*.bak"), key=lambda p: p.stat().st_mtime)
+
+
+def copies_size(path):
+    """Number and total size in bytes of the copies of the database `path`."""
+    found = copies(path)
+    return len(found), sum(p.stat().st_size for p in found)
+
+
+def delete_copies(path, older_than_days=None):
+    """Delete the copies of the database `path` (with SQLite's side files), or only those older than
+    `older_than_days`. Returns how many were deleted."""
+    cutoff = None if older_than_days is None else time.time() - older_than_days * 86400
+    n = 0
+    for p in copies(path):
+        if cutoff is not None and p.stat().st_mtime >= cutoff:
+            continue
+        for f in (p, p.with_name(p.name + "-wal"), p.with_name(p.name + "-shm")):
+            f.unlink(missing_ok=True)
+        n += 1
+    return n
 
 
 def new_import(con, source, name):

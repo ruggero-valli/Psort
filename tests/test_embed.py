@@ -140,3 +140,51 @@ def test_embed_missing_only_what_is_needed(con, monkeypatch):
     assert sorted(embed.load(con, "bge")[0]) == ["2612.00001", "lib1"]
     embed.embed_missing(con, ("bge",))                               # no ids: everything
     assert len(embed.load(con, "bge")[0]) == 4
+
+
+def test_one_download_at_a_time(release, monkeypatch):
+    """A second caller waits for the download in progress, sees its progress, and downloads nothing."""
+    import threading
+    import urllib.request
+    opened, started, go = [], threading.Event(), threading.Event()
+    real = urllib.request.urlopen
+
+    def slow_urlopen(url, timeout):
+        opened.append(url)
+        started.set()
+        go.wait(5)
+        return real(url, timeout=timeout)
+    monkeypatch.setattr(embed.urllib.request, "urlopen", slow_urlopen)
+    first = threading.Thread(target=embed.ensure_files, args=("bge",))
+    first.start()
+    started.wait(5)
+    embed._downloading["bge"] = (3, 10)                # as the first download reports it
+    seen = []
+    threading.Timer(0.8, go.set).start()
+    folder = embed.ensure_files("bge", progress=lambda d, t: seen.append((d, t)))
+    first.join(5)
+    assert (folder / "model.onnx").exists() and not embed.missing_files("bge")
+    assert len(opened) == len(embed.MODEL_FILES["bge"])  # each file once
+    assert (3, 10) in seen and "bge" not in embed._downloading
+
+
+def test_embed_missing_while_another_connection_writes(con, tmp_path, monkeypatch):
+    """Papers stored by another job (a list fetching from arXiv) while the model loads: the embeddings are
+    still written."""
+    from zenith_papers import db
+    db.upsert_paper(con, {"id": "2612.00001", "title": "t", "abstract": "", "authors": [], "origin": "arxiv"})
+    con.commit()
+    other = db.connect(tmp_path / "t.sqlite")
+
+    class Model:
+        def encode(self, texts):
+            return np.ones((len(texts), 768), np.float32)
+
+    def load_model(name, progress=None):
+        db.upsert_paper(other, {"id": "2612.00009", "title": "u", "abstract": "", "authors": [], "origin": "arxiv"})
+        other.commit()
+        return Model()
+    monkeypatch.setattr(embed, "get_model", load_model)
+    embed.embed_missing(con, ("bge",), ids=["2612.00001"])
+    assert embed.load(con, "bge")[0] == ["2612.00001"]
+    other.close()

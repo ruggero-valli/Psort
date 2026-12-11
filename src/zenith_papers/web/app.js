@@ -28,7 +28,7 @@ async function call(path, body) {
 /** Writes go through one queue so the server sees them in order (views before later votes). */
 function write(path, body) {
   const p = queue.then(() => call(path, body));
-  queue = p.catch((e) => toast("⚠ " + e.message, 4000));
+  queue = p.catch((e) => noticeError(e.message));
   return p;
 }
 
@@ -166,7 +166,7 @@ async function newList(body) {
     const res = await busy("Fetching new papers from arXiv and ranking them…",
                            () => followJob(() => call("/api/jobs/list", body)));
     $("status").textContent = "";
-    (res.warnings || []).forEach((w) => toast("⚠ " + w, 5000));
+    (res.warnings || []).forEach((w) => noticeError(w));
     if (!res.list) {
       $("status").textContent = res.hidden_seen
         ? `All ${res.hidden_seen} papers in those listings were already rated (tick “include” to see them again).`
@@ -176,7 +176,7 @@ async function newList(body) {
     if (res.hidden_seen) toast(`${res.hidden_seen} papers you already rated are hidden`, 3000);
     startList(res);
   } catch (e) {
-    $("status").textContent = "⚠ " + e.message;
+    $("status").replaceChildren(errorLine(e.message));
   } finally {
     for (const id of ["go-last", "go-custom"]) $(id).disabled = false;
   }
@@ -401,7 +401,7 @@ async function runSearch() {
     startList(res);
     toast(`${res.items.length} of ${res.n_searched} papers match`, 2000);
   } catch (e) {
-    toast("⚠ " + e.message, 4000);
+    noticeError(e.message);
   }
 }
 
@@ -490,6 +490,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const asked = new URLSearchParams(location.search).get("list");   // /?list=ID (from the welcome page)
   if (asked) {
     history.replaceState(null, "", "/");
-    openList(parseInt(asked, 10)).catch((e) => { showStart(); toast("⚠ " + e.message, 4000); });
-  } else showStart().catch((e) => { $("status").textContent = "⚠ " + e.message; });
+    openList(parseInt(asked, 10)).catch((e) => { showStart(); noticeError(e.message); });
+  } else showStart().catch((e) => { $("status").replaceChildren(errorLine(e.message)); });
 });

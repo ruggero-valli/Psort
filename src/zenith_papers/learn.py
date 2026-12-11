@@ -448,7 +448,8 @@ def train(con, path, cfg=None, log=print):
     ids = sorted({p[0] for p in pairs} | {p[1] for p in pairs})
     embedded = " ".join("AND id IN (SELECT paper_id FROM embeddings WHERE model = ?)" for _ in models)
     sample = [r[0] for r in con.execute(           # papers fetched but never shown have no embeddings
-        f"SELECT id FROM papers WHERE origin = 'arxiv' {embedded} ORDER BY id LIMIT 3000", models)]
+        f"SELECT id FROM papers WHERE origin = 'arxiv' {embedded} ORDER BY id LIMIT 3000",
+        [embed.key(m) for m in models])]
     scaler = Scaler(fz(sample), fz.n_scalar)
     index = {pid: i for i, pid in enumerate(ids)}
     F = scaler(fz(ids))
@@ -457,7 +458,8 @@ def train(con, path, cfg=None, log=print):
     coef_short = fit(F, a, b, pair_weights(pairs, s["half_life_short_days"]), s["C"])
     meta = {"created": _now().isoformat(timespec="seconds"),
             "n_votes": sum(len(v) for v in lab.values()), "n_pairs": len(pairs),
-            "settings": s, "n_scalar": fz.n_scalar, "models": list(models), "version": VERSION,
+            "settings": s, "n_scalar": fz.n_scalar, "models": list(models), "embedding_set": embed.model_set(),
+            "version": VERSION,
             "signature": training_signature(con)}
     np.savez(path, coef_long=coef_long, coef_short=coef_short, mu=scaler.mu, sd=scaler.sd, meta=json.dumps(meta))
     log(f"model saved to {path}: {meta['n_votes']} rated papers, {len(pairs)} pairs, {time.time() - t0:.1f} s")
@@ -476,7 +478,8 @@ class Model:
 
     def compatible(self, fz):
         """False if the feature layout or the labelling changed (then the model is retrained)."""
-        return (fz.models == self.models and fz.n_scalar == len(self.mu) and len(self.coef_long) == fz.width
+        return (fz.models == self.models and self.meta.get("embedding_set", "int8") == embed.model_set()
+                and fz.n_scalar == len(self.mu) and len(self.coef_long) == fz.width
                 and self.meta.get("version") == VERSION)
 
     def score(self, fz, ids):

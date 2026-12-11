@@ -3,11 +3,13 @@
 Only the version number is sent and received; a failure (offline, rate limit) is silent.
 """
 import json
+import logging
 import re
 import threading
 import time
 import urllib.request
 
+log = logging.getLogger(__name__)
 RELEASES = "https://api.github.com/repos/ruggero-valli/Zenith/releases?per_page=30"
 PAGE = "https://github.com/ruggero-valli/Zenith/releases/latest"
 DAY = 24 * 3600
@@ -45,7 +47,8 @@ def _releases(timeout=5):
                                                                 "User-Agent": "zenith-update-check"})
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     _cache["releases"] = json.load(r)
-            except Exception:
+            except Exception as e:
+                log.warning("update check failed: %r", e)
                 _cache["releases"] = None
             _cache["at"] = time.monotonic()
         return _cache["releases"]

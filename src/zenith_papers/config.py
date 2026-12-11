@@ -98,6 +98,7 @@ def _rule(ok, message):
 EXTRA_CHECKS = {
     ("app", "theme"): _rule(lambda v: v in ("system", "light", "dark"), "app.theme: system, light or dark"),
     ("arxiv", "categories"): _check_categories,
+    ("embedding", "device"): _rule(lambda v: v in ("auto", "cpu"), "embedding.device: auto or cpu"),
     ("arxiv", "delay_seconds"): _rule(lambda v: v >= 3, "arXiv asks for at least 3 s between requests"),
     ("learning", "half_life_long_days"): _rule(lambda v: v > 0, "a half-life must be positive"),
     ("learning", "half_life_short_days"): _rule(lambda v: v > 0, "a half-life must be positive"),

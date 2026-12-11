@@ -160,12 +160,17 @@ function keywordList(current, onchange = () => {}) {
 
 /**
  * Zenith's own question box (the browser's confirm() is titled with the page's address). Resolves true for
- * `ok`, false for `cancel` or Escape; with cancel: null it only informs (see tell).
+ * `ok`, false for `cancel` or Escape; with cancel: null it only informs (see tell). report: an error message,
+ * for a "Report this problem" button.
  */
-function ask(message, {ok = "OK", cancel = "Cancel", danger = false} = {}) {
+function ask(message, {ok = "OK", cancel = "Cancel", danger = false, report = null} = {}) {
   return new Promise((resolve) => {
     const okButton = el("button", {type: "button", className: danger ? "primary danger" : "primary", textContent: ok});
     const buttons = el("div", {className: "buttons"});
+    if (report !== null)
+      buttons.append(el("button", {type: "button", textContent: "Report this problem",
+                                   onclick: () => { done(false); openReport(report); }}),
+                     el("span", {className: "spacer"}));
     const cancelButton = cancel === null ? null
       : el("button", {type: "button", textContent: cancel, onclick: () => done(false)});
     if (cancelButton) buttons.append(cancelButton);
@@ -182,6 +187,9 @@ function ask(message, {ok = "OK", cancel = "Cancel", danger = false} = {}) {
 
 /** A message to acknowledge, in Zenith's own box (instead of alert()). */
 const tell = (message) => ask(message, {cancel: null});
+
+/** An error to acknowledge, with a "Report this problem" button. */
+const tellError = (message) => ask("⚠ " + message, {cancel: null, report: message});
 
 function paperUrl(p) {
   return p.is_arxiv ? `https://arxiv.org/abs/${p.id}` : (p.doi ? `https://doi.org/${p.doi}` : "#");

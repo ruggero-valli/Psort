@@ -81,6 +81,8 @@ Saved as soon as you change them; they travel with your backups.
 - **Appearance**: light or dark pages, or as the computer is set (the default).
 - **arXiv categories**: as on the [welcome page](first-start.md#1-your-fields). Applies from the next list.
 - **Language models**: use SPECTER2 as well as bge (see [How Zenith learns](learning.md#the-language-models)).
+  On a Mac, also where they run: on the GPU (automatic, the default) or on the CPU only. A change computes the
+  embeddings again once, at the next list.
 - **Ranking and learning**:
     - *Explore every … papers*: how often an [exploring](daily.md#why-is-this-paper-here) paper appears (0 =
       never).
@@ -93,4 +95,6 @@ Saved as soon as you change them; they travel with your backups.
     list.
 - **Updates**: whether Zenith tells you about new versions (it asks GitHub at most once a day for the latest
   version number; nothing else is sent).
+- **Problems**: **Report a problem** prepares a [problem report](faq.md#reporting-a-problem); **Show the log
+  file** shows `zenith.log` in the data folder.
 - **Where your data is**: the folder of your data and of the language models.

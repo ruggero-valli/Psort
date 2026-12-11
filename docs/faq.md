@@ -53,6 +53,16 @@ Yes, in turn: move your data with a backup each time you switch ([how](data.md#b
 
 ## Reporting a problem
 
-Open an issue on [GitHub](https://github.com/ruggero-valli/Zenith/issues) and describe what you did, what
-happened, and your computer (Mac / Windows / Linux, and its version). If Zenith shows an error message, copy it.
-On Windows, Zenith also writes `zenith.log` in its data folder: attach it.
+Every error message in Zenith has a **Report this problem** link next to it (to report something else:
+**Report a problem** in [Settings](pages.md#settings)). It opens a report with the error, your version of Zenith,
+your system, and the last lines of Zenith's log. Read it and change what you like: add what you were doing, and
+remove anything you would rather not share. Then:
+
+- **Open a GitHub issue**: the report opens as a new issue on
+  [GitHub](https://github.com/ruggero-valli/Zenith/issues), in your browser; check it and press *Create* (you
+  need a GitHub account);
+- or **Copy report**, and paste it into an email to the developer.
+
+Zenith never sends a report by itself. The log, `zenith.log` in the [data folder](data.md#where-your-data-is),
+records when Zenith started and what went wrong (failed requests to arXiv, errors, with their details); it
+holds no ratings, and is kept under 1 MB. **Show the log file** (in the report and in Settings) shows it.

@@ -6,10 +6,11 @@ progress; the pages poll GET /api/jobs/<id> and show it.
     job.progress("Downloading the model", 12, 221, unit="MB")
 """
 import itertools
+import logging
 import threading
 import time
-import traceback
 
+log = logging.getLogger(__name__)
 KEEP = 50                                # finished jobs kept for polling
 
 _jobs = {}
@@ -51,8 +52,9 @@ def start(kind, work, *args):
         except Exception as e:
             # HTTPException carries a message for the user in .detail
             job.error = getattr(e, "detail", None) or f"{type(e).__name__}: {e}"
-            if not hasattr(e, "detail"):
-                traceback.print_exc()
+            # a message for the user, with the error behind it (if any); else the whole traceback
+            log.error("job %s %d failed after %.1f s: %s", kind, job.id, time.time() - job.started, job.error,
+                      exc_info=not hasattr(e, "detail") or e.__context__ is not None)
             job.state = "error"
 
     threading.Thread(target=run, name=f"zenith-{kind}-{job.id}", daemon=True).start()

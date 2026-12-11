@@ -46,7 +46,7 @@ def _reference_ids(con):
 def _reference(con, models=embed.MODELS):
     """Library embeddings, cached until the set of reference papers (or of models) changes."""
     ids = _reference_ids(con)
-    key = hash((tuple(ids), tuple(models)))
+    key = hash((tuple(ids), tuple(embed.key(m) for m in models)))
     if _cache.get("ref_key") != key:
         ref = {}
         for model in models:

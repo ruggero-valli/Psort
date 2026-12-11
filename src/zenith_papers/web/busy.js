@@ -55,14 +55,15 @@ async function watchJob(id) {
   }
 }
 
-/** A message that stays at the top until closed; `link` = [text, href] adds a link after it. */
+/** A message that stays at the top until closed; `link` = [text, href], or a node, adds a link after it. */
 function notice(text, link) {
   document.getElementById("notice")?.remove();
   const box = document.createElement("div");
   box.id = "notice";
   box.setAttribute("role", "status");
   box.append(text);
-  if (link) {
+  if (link instanceof Node) box.append(" ", link);
+  else if (link) {
     const a = document.createElement("a");
     a.href = link[1];
     a.textContent = link[0];
@@ -95,7 +96,7 @@ async function resumeJobs() {
       } else if (j.kind === "train") {
         notice("✓ The model is retrained.");
       }
-    }, (e) => notice("⚠ " + e.message));
+    }, (e) => noticeError(e.message));
   }
 }
 

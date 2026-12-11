@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
 <script src="/static/busy.js"></script>
+<script src="/static/report.js"></script>
 <script src="/static/pages.js"></script>
 </head>
 <body>
@@ -41,6 +42,16 @@
     <label><input type="checkbox" id="specter2"> use SPECTER2 as well</label>
     <span class="hint" id="modelstatus"></span>
   </div>
+  <div id="devicebox" class="hidden">
+    <p class="hint">On this Mac the models can run on the graphics processor (GPU), through Core ML, with models of
+      their own (about 440 MB, downloaded once). If the GPU fails, Zenith goes on with the CPU. Changing this
+      computes the embeddings of your library and lists again (a few minutes, the next time you open a list).</p>
+    <div class="actions">
+      <label><input type="radio" name="device" value="auto"> GPU (automatic)</label>
+      <label><input type="radio" name="device" value="cpu"> CPU only</label>
+      <span class="hint" id="devicestatus"></span>
+    </div>
+  </div>
 
   <h3 class="section">Ranking and learning</h3>
   <p class="hint">The defaults work well; change them if you want to experiment. A change applies from the next
@@ -58,6 +69,16 @@
   </div>
   <p class="hint">Zenith asks GitHub, at most once a day, for the latest version number. Nothing else is sent.
     You have Zenith <span id="version"></span>.</p>
+
+  <h3 class="section">Problems</h3>
+  <p class="hint">If something goes wrong, tell the developer: a report holds what happened, your version of
+    Zenith and system, and the last lines of Zenith's log. You see it, and can change it, before sending it.
+    Zenith never sends anything by itself.</p>
+  <div class="actions">
+    <button id="report">Report a problem</button>
+    <button id="showlog">Show the log file</button>
+    <span class="hint" id="logstatus"></span>
+  </div>
 
   <h3 class="section">Where your data is</h3>
   <p class="hint">Your data (one database file and the trained model): <span class="path" id="datadir"></span></p>
@@ -83,7 +104,7 @@ let picker;
 
 function status(id, text, ok = true) {
   const s = document.getElementById(id);
-  s.textContent = text;
+  s.replaceChildren(ok ? text : errorLine(text));
   s.className = "hint " + (ok ? "ok" : "err");
 }
 
@@ -93,7 +114,7 @@ async function save(changes, statusId, message) {
     status(statusId, message || "✓ saved");
     return true;
   } catch (e) {
-    status(statusId, "⚠ " + e.message, false);
+    status(statusId, e.message, false);
     return false;
   }
 }
@@ -115,6 +136,16 @@ function renderNumbers() {
   }
 }
 
+/** The device of the language models: only where there is a GPU to choose (a Mac). */
+function renderDevice() {
+  const d = S.device;
+  document.getElementById("devicebox").classList.toggle("hidden", !d.gpu_available);
+  document.querySelector(`input[name=device][value=${S.values.embedding.device}]`).checked = true;
+  const s = document.getElementById("devicestatus");
+  if (d.fallback) s.replaceChildren(errorLine("On the CPU: " + d.fallback));
+  else s.textContent = d.device === "gpu" ? "In use: the GPU" : "In use: the CPU";
+}
+
 async function load() {
   S = await (await fetch("/api/settings")).json();
   picker = categoryPicker(S.values.arxiv.categories);
@@ -125,6 +156,7 @@ async function load() {
   document.getElementById("version").textContent = S.version;
   document.getElementById("datadir").textContent = S.data_dir;
   document.getElementById("modelsdir").textContent = S.models_dir;
+  renderDevice();
   renderNumbers();
 }
 
@@ -142,6 +174,18 @@ document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.dataset.theme = r.value;         // at once; the other pages when next opened
       await save({app: {theme: r.value}}, "themestatus");
     };
+  for (const r of document.querySelectorAll("input[name=device]"))
+    r.onchange = async () => {
+      if (await save({embedding: {device: r.value}}, "devicestatus")) renderDevice();
+    };
+  document.getElementById("report").onclick = () => openReport("");
+  document.getElementById("showlog").onclick = async () => {
+    if (!inDesktopApp()) { window.open("/api/log", "_blank"); return; }
+    const r = await window.pywebview.api.show_log();
+    const s = document.getElementById("logstatus");
+    if (r && r.error) s.replaceChildren(errorLine(r.error));
+    else s.textContent = r ? "The log: " + r.path : "";
+  };
   document.getElementById("updates").onchange = (e) => save({app: {check_updates: e.target.checked}}, "updstatus");
   document.getElementById("reset").onclick = async () => {
     const changes = {};

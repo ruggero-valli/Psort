@@ -46,6 +46,7 @@ push on Linux, macOS and Windows (`.github/workflows/tests.yml`).
 | `src/zenith_papers/__main__.py` | the command line |
 | `src/zenith_papers/app.py` | the window (pywebview, the server in the same process on a free port) and `--selftest` |
 | `src/zenith_papers/server.py`, `jobs.py` | the JSON API and the background jobs (new list, import, retraining) with progress |
+| `src/zenith_papers/logs.py`, `web/report.js` | `zenith.log` and the problem reports (the "Report this problem" links) |
 | `src/zenith_papers/web/` | the pages |
 | `src/zenith_papers/fetch.py`, `schedule.py` | arXiv: API, RSS, the announcement schedule |
 | `src/zenith_papers/bibfiles.py`, `imports.py` | `.bib` / `.ris` files and the library |
@@ -59,8 +60,12 @@ push on Linux, macOS and Windows (`.github/workflows/tests.yml`).
 SPECTER2 (with its proximity adapter) and bge-base-en-v1.5, exported to ONNX by `scripts/export_onnx.py`
 (needs `pip install -e ".[export]"`: torch, transformers, adapters) and published as files of the GitHub
 release `models-2` after `scripts/quantize_models.py` quantized their weights to int8 (about twice as fast and a
-smaller download, for a slightly lower ranking quality). Zenith downloads them on first use and checks their size and
-SHA-256 (`MODEL_FILES` in `embed.py`).
+smaller download, for a slightly lower ranking quality). On a Mac with Core ML (setting `embedding.device` =
+`auto`), Zenith uses instead the files as `export_onnx.py` writes them (float16 weights, release `models-1`),
+on the GPU through onnxruntime's Core ML execution provider, and falls back to the CPU with the same files if
+that fails. Each computer downloads only its set, on first use, and checks the files' size and SHA-256
+(`MODEL_FILES`, `MODEL_FILES_FP16` in `embed.py`). The two sets give different embeddings: they are stored
+under different names (`bge`, `bge-fp16`), and the learned model is retrained after a switch.
 
 ## Installers
 

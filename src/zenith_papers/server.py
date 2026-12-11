@@ -4,18 +4,21 @@ The data folder comes from paths.data_dir() (ZENITH_DATA_DIR, set by `zenith-pap
 read from the database when the server starts and after each change.
 """
 import json
+import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import (__version__, authors, backup, bibfiles, config, db, embed, fetch, imports, jobs, learn, paths,
-               quality, ranker, schedule, updates)
+from . import (__version__, authors, backup, bibfiles, config, db, embed, fetch, imports, jobs, learn, logs,
+               paths, quality, ranker, schedule, updates)
+
+log = logging.getLogger(__name__)
 
 CFG = config.load()                                # paths only: no database is opened on import
 WEB = Path(__file__).with_name("web")
@@ -26,6 +29,7 @@ MODEL_FILE = learn.model_path(CFG["data"]["db"])   # test mode has its own model
 async def lifespan(app):
     c = con()
     config.apply(CFG, c)
+    embed.configure(CFG)
     db.delete_copies(CFG["data"]["db"], older_than_days=db.COPY_DAYS)   # the database opened: old copies can go
     db.delete_unrated_lists(c)
     db.compact(c)
@@ -264,12 +268,14 @@ def make_list(req, progress=jobs.no_progress):
         model = current_model(c, progress)
     except Exception as e:
         model = None
+        log.exception("no learned model for the list")
         warnings.append(f"learned model unavailable ({e}); using the cold-start ranking")
     progress("Ranking", 0, len(ids))
     scored = ranker.score(c, ids, model, embed.active_models(CFG))
     lid = create_list(c, "daily", scored, min(days), max(days),
                       explore_every=CFG.get("ranking", {}).get("explore_every", 10),
                       version=model.version if model else ranker.MODEL_VERSION)
+    log.info("list %d: %d papers of %s – %s", lid, len(ids), min(days), max(days))
     db.delete_unrated_lists(c)                 # the lists left without a rating for this one
     db.compact(c)
     return list_payload(c, lid, {"hidden_seen": hidden, "warnings": warnings, "listings": days})
@@ -649,13 +655,13 @@ def get_settings():
     c = con()
     return {"values": {s: CFG[s] for s in config.defaults()}, "defaults": config.defaults(),
             "changed": config.user_values(c), "data_dir": CFG["data"]["dir"],
-            "models_dir": str(paths.models_dir()), "version": __version__}
+            "models_dir": str(paths.models_dir()), "version": __version__, "device": embed.device()}
 
 
 @app.put("/api/settings")
 def put_settings(changes: dict[str, dict]):
     c = con()
-    before = CFG["arxiv"]["categories"]
+    before, model_set = CFG["arxiv"]["categories"], embed.model_set()
     try:
         config.save(c, changes)
     except config.SettingsError as e:
@@ -664,6 +670,8 @@ def put_settings(changes: dict[str, dict]):
     if CFG["arxiv"]["categories"] != before:          # the days fetched so far lack the new categories
         c.execute("DELETE FROM fetched_days")
         c.commit()
+    if embed.configure(CFG) != model_set and not jobs.running("models"):
+        start_background_work()                       # the other set's files, and its embeddings
     return get_settings()
 
 
@@ -737,6 +745,8 @@ def retrain(progress=jobs.no_progress):
     meta = learn.train(c, MODEL_FILE, CFG, log=lambda *a: None)
     if meta is None:
         MODEL_FILE.unlink(missing_ok=True)       # nothing left to learn from: back to the cold start
+    else:
+        log.info("model trained on %d rated papers", meta["n_votes"])
     return {"model": meta}
 
 
@@ -785,6 +795,7 @@ def import_text(text, name, complete=True, progress=jobs.no_progress):
     if not rep["in_library"]:
         delete_import(rep["import_id"])
         raise HTTPException(400, f"no usable entries in {name}")
+    log.info("import %s: %d papers in the library", name, rep["in_library"])
     return rep
 
 
@@ -813,6 +824,7 @@ async def restore_backup(request: Request):
         except backup.BackupError as e:
             raise HTTPException(400, str(e))
     ranker._cache.clear()
+    log.info("backup of %s restored", manifest.get("created"))
     return {"manifest": manifest}
 
 
@@ -857,6 +869,37 @@ def export_ratings():
                     int(r["paper_id"] in excluded), p["title"], "; ".join(p["authors"]), url])
     return Response(buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="zenith-ratings.csv"'})
+
+
+# ---------------------------------------------------------------- problem reports
+
+class PageError(BaseModel):
+    message: str
+    page: str = ""
+
+
+@app.post("/api/log")
+def log_page_error(e: PageError):
+    """An error in a page (its script), for the log."""
+    log.error("in the page %s: %s", e.page[:200], e.message[:2000])
+    return {"ok": True}
+
+
+@app.post("/api/report")
+def problem_report(e: PageError):
+    """The text of a problem report (version, system, the error, the end of the log), for the user to
+    edit and send: {"title", "text", "issues_url", "log"}."""
+    d = embed.device()
+    models = f"language models: the {d['set']} set, on the {d['device'].upper()}" + (
+        f" ({d['fallback']})" if d["fallback"] else "")
+    rep = logs.report(e.message, e.page, [models] + (["test mode"] if CFG["test_mode"] else []))
+    return rep | {"issues_url": logs.ISSUES, "log": str(logs.path() or "")}
+
+
+@app.get("/api/log")
+def log_file():
+    """The whole log, as text (zenith.log and the one before it)."""
+    return PlainTextResponse(logs.full_text() or "(no log)")
 
 
 # ---------------------------------------------------------------- static

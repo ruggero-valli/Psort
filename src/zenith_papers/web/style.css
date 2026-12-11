@@ -266,3 +266,17 @@ dialog.ask button.danger { background: var(--bad); border-color: var(--bad); }
 .welcome select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
                   background: var(--chip); }
 .welcome button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 16px; padding: 8px 18px; }
+
+/* ---- problem reports (report.js) ---- */
+a.report-link { font-size: 13px; white-space: nowrap; margin-left: 4px; }
+dialog.ask .buttons .spacer { flex: 1; }
+dialog.report { max-width: 720px; width: calc(100vw - 40px); }
+dialog.report h3 { margin: 0 0 8px; font-size: 18px; }
+dialog.report p { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+dialog.report label { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 8px; }
+dialog.report input, dialog.report textarea {
+  font: 13px ui-monospace, monospace; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg); }
+dialog.report input { flex: 1; font-family: inherit; font-size: 14px; }
+dialog.report textarea { width: 100%; resize: vertical; }
+dialog.report p.status { min-height: 1.2em; margin: 6px 0 10px; color: var(--fg); }

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
 <script src="/static/busy.js"></script>
+<script src="/static/report.js"></script>
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/vendor/katex/contrib/auto-render.min.js"></script>
 <script src="/static/pages.js"></script>
@@ -91,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
     load();
   };
   document.getElementById("export").onclick = () =>
-    download(`/api/export/reading.bib?archived=${showRead}`, "Exporting…").catch((e) => tell(e.message));
+    download(`/api/export/reading.bib?archived=${showRead}`, "Exporting…").catch((e) => tellError(e.message));
   document.getElementById("toggle").onclick = () => {
     showRead = !showRead;
     history.replaceState(null, "", showRead ? "?read" : location.pathname);

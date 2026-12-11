@@ -22,7 +22,9 @@ then the cosine of the angle between their embeddings, which for vectors of leng
 $\cos(x, y) = x \cdot y = \sum_i x_i y_i$. It is close to 1 for papers on the same subject and lower the more
 they differ.
 
-Both models run on the CPU, compressed to 8-bit weights. Once you have rated a few hundred papers, bge alone ranks about as well as both together, so you can switch
+On Windows and Linux both models run on the CPU, compressed to 8-bit weights. On a Mac they run on the graphics
+processor (GPU), through Apple's Core ML, with 16-bit weights (a download of their own, about 440 MB); if the GPU
+fails, Zenith goes on with the CPU, and [Settings](pages.md#settings) can keep them on the CPU. Once you have rated a few hundred papers, bge alone ranks about as well as both together, so you can switch
 SPECTER2 off in [Settings](pages.md#settings): half the download, twice as fast.
 
 ## Before you rate anything

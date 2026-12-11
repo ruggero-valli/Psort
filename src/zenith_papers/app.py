@@ -33,6 +33,25 @@ class Api:
         if urllib.parse.urlsplit(str(url)).scheme in ("http", "https"):
             webbrowser.open(url)
 
+    def show_log(self):
+        """Show zenith.log in the system's file manager. {"path"} or {"error"}."""
+        import subprocess
+
+        from . import logs
+        log = logs.path()
+        if log is None:
+            return {"error": "Zenith keeps no log in this mode"}
+        try:
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(log)] if log.exists() else ["open", str(log.parent)])
+            elif sys.platform == "win32":
+                subprocess.Popen(["explorer", f"/select,{log}" if log.exists() else str(log.parent)])
+            else:
+                subprocess.Popen(["xdg-open", str(log.parent)])
+        except OSError as e:
+            return {"error": str(e)}
+        return {"path": str(log)}
+
     def save(self, path):
         """Fetch the server's file at `path`, ask where to save it, write it. {"path"} or {"error"}; None if
         cancelled."""

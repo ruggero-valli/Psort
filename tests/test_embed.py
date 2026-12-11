@@ -188,3 +188,72 @@ def test_embed_missing_while_another_connection_writes(con, tmp_path, monkeypatc
     embed.embed_missing(con, ("bge",), ids=["2612.00001"])
     assert embed.load(con, "bge")[0] == ["2612.00001"]
     other.close()
+
+
+@pytest.fixture
+def fp16(monkeypatch):
+    """The fp16 set in use, as on a Mac with Core ML (the GPU itself is not there: see the tests below)."""
+    monkeypatch.setattr(embed, "_state", {"set": "fp16", "gpu": True, "fallback": None})
+    monkeypatch.setattr(embed, "_loaded", {})
+
+
+def test_the_model_set_follows_the_device_setting(monkeypatch):
+    monkeypatch.setattr(embed, "_state", {"set": "int8", "gpu": False, "fallback": None})
+    monkeypatch.setattr(embed, "gpu_available", lambda: True)
+    assert embed.configure({"embedding": {"device": "auto"}}) == "fp16" and embed.key("bge") == "bge-fp16"
+    assert embed.device()["device"] == "gpu"
+    assert embed.configure({"embedding": {"device": "cpu"}}) == "int8" and embed.key("bge") == "bge"
+    monkeypatch.setattr(embed, "gpu_available", lambda: False)
+    assert embed.configure({}) == "int8" and embed.device()["device"] == "cpu"
+
+
+def test_each_set_has_its_own_files_and_embeddings(release, con, fp16, monkeypatch):
+    from zenith_papers import db
+    files = {name: dict(embed.MODEL_FILES[name]) for name in embed.MODELS}
+    monkeypatch.setattr(embed, "RELEASE_FP16", release.as_uri())
+    monkeypatch.setattr(embed, "MODEL_FILES_FP16", files)
+    assert embed.ensure_files("bge").name == "bge-fp16"
+    db.upsert_paper(con, {"id": "2612.00001", "title": "Binary stars", "abstract": "", "authors": [], "origin": "arxiv"})
+    con.execute("INSERT INTO embeddings VALUES ('2612.00001', 'bge', ?)", (np.zeros(768, np.float16).tobytes(),))
+    con.commit()
+
+    class Model:
+        def encode(self, texts):
+            return np.ones((len(texts), 768), np.float32)
+    monkeypatch.setattr(embed, "get_model", lambda name, progress=None: Model())
+    assert embed.embed_missing(con, ("bge",))["bge"][0] == 1           # int8's vector is not fp16's
+    assert [r[0] for r in con.execute("SELECT model FROM embeddings")] == ["bge-fp16"]   # and is gone
+    assert embed.load(con, "bge")[1][0, 0] == 1
+
+
+def test_without_core_ml_the_cpu(release, monkeypatch):
+    """No Core ML (any system but macOS): the same files on the CPU, and the reason is kept."""
+    monkeypatch.setattr(embed, "_state", {"set": "int8", "gpu": True, "fallback": None})
+    enc = embed.OnnxEncoder("bge", embed.ensure_files("bge"), gpu=True)
+    assert not enc.gpu and enc.encode(["binary stars"]).shape == (1, 768)
+    assert embed.device()["device"] == "cpu" and embed.device()["fallback"]
+
+
+def test_gpu_shapes_and_failure(release, monkeypatch):
+    """On the GPU texts are padded to a few shapes, with the same vectors; if a run fails there, the CPU
+    takes over."""
+    monkeypatch.setattr(embed, "_state", {"set": "int8", "gpu": True, "fallback": None})
+    enc = embed.OnnxEncoder("specter2", embed.ensure_files("specter2"))
+    texts = ["binary stars", "galaxy clusters mass transfer binary stars", "mass transfer"]
+    plain = enc.encode(texts, batch_size=2)
+    shapes, real = [], enc.session
+
+    class Gpu:
+        def run(self, out, feeds):
+            shapes.append(feeds["input_ids"].shape)
+            return real.run(out, feeds)
+    enc.gpu, enc.session = True, Gpu()
+    assert np.allclose(enc.encode(texts, batch_size=2), plain, atol=1e-5)
+    assert set(shapes) <= {(2, w) for w in embed.GPU_WIDTHS}
+
+    class Broken:
+        def run(self, out, feeds):
+            raise RuntimeError("Core ML failed")
+    enc.session = Broken()
+    assert np.allclose(enc.encode(texts, batch_size=2), plain, atol=1e-5)
+    assert not enc.gpu and "failed" in embed.device()["fallback"]

@@ -12,7 +12,8 @@ All your data is in one folder:
 | Linux, Flatpak | `~/.var/app/com.ruggerovalli.zenith-papers/data/zenith-papers` |
 
 It holds the database (`zenith.sqlite`: papers, lists, ratings, library, keywords, settings), the trained model,
-and the [copies of the database](#copies-of-the-database) that Zenith saves before changing it. The language
+the [copies of the database](#copies-of-the-database) that Zenith saves before changing it, and Zenith's log
+(`zenith.log`, for [problem reports](faq.md#reporting-a-problem)). The language
 models are in its `models` folder. [Settings](pages.md#settings) shows both locations.
 
 ## Backups and moving to another computer
@@ -71,4 +72,5 @@ Zenith goes online only to:
   [Settings](pages.md#settings)).
 
 Your ratings, library, keywords and reading list never leave your computer, except in the backups and exports
-you make yourself. Zenith has no account, no analytics and no telemetry.
+you make yourself. Zenith has no account, no analytics and no telemetry. A
+[problem report](faq.md#reporting-a-problem) goes out only if you send it yourself, after reading it.

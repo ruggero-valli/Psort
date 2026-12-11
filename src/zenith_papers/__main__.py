@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 from datetime import timedelta
 
-from . import config, db, fetch, imports, paths
+from . import config, db, fetch, imports, logs, paths
 
 
 def _progress(done, total):
@@ -97,9 +97,15 @@ def cmd_embed(con, cfg, a):
         if done >= total:
             print(file=sys.stderr)
 
+    d = embed.device()
+    print(f"language models: the {d['set']} set, on the {d['device'].upper()}")
     for name, (n, secs) in embed.embed_missing(con, embed.active_models(cfg), progress=prog).items():
-        rate = f" ({n / secs:.0f} papers/s)" if n and secs else ""
+        rate = f" ({n / secs:.1f} papers/s)" if n and secs else ""
         print(f"{name}: embedded {n} papers in {secs:.1f} s{rate}")
+        if n:
+            logs.log.info("embed: %s, %d papers in %.1f s on the %s", name, n, secs, embed.device()["device"])
+    if embed.device()["fallback"]:
+        print(f"the GPU was not used: {embed.device()['fallback']} (see {logs.path()})")
 
 
 def _sandbox(cfg, reset):
@@ -194,11 +200,9 @@ def main(argv=None):
         print(f"zenith-papers {sys.argv!r} python {sys.version} executable {sys.executable}")
         import faulthandler
         faulthandler.enable(sys.stderr)                 # a crash in native code still leaves a trace
-    elif sys.stdout is None:          # no console (the Windows app): messages and errors go to a log file
-        log = Path(os.environ.get(paths.ENV) or paths.default_data_dir())
-        log.mkdir(parents=True, exist_ok=True)
-        sys.stdout = sys.stderr = open(log / "zenith.log", "a", encoding="utf-8", buffering=1)
-    fetch.use_system_certificates()
+    no_console = sys.stdout is None          # the Windows app: what is printed goes to the log (below)
+    if no_console:
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     ap = argparse.ArgumentParser(prog="zenith-papers")
     ap.add_argument("--data-dir", help=f"data folder (default: ${paths.ENV} or {paths.default_data_dir()})")
     sub = ap.add_subparsers(dest="cmd")
@@ -239,14 +243,20 @@ def main(argv=None):
 
     if a.data_dir:
         os.environ[paths.ENV] = str(Path(a.data_dir).expanduser().resolve())
-    if moved:
-        print(f"moved Psort's data folder {moved} to {paths.default_data_dir()}")
     if not selftest:
+        logs.setup(paths.data_dir(), " ".join(args) or "app", no_console=no_console)
         paths.adopt_psort_files(paths.data_dir())
+    if moved:
+        logs.log.info("moved Psort's data folder %s to %s", moved, paths.default_data_dir())
+        print(f"moved Psort's data folder {moved} to {paths.default_data_dir()}")
+    fetch.use_system_certificates()
     # the app opens its own connections (to the sandbox copy with --test): never open the real database
     # here, or a schema migration would run on it even in test mode.
     con = None if a.cmd == "app" else db.connect(paths.db_path())
     cfg = config.load(con)
+    if con is not None:
+        from . import embed
+        embed.configure(cfg)
     {"app": cmd_app, "fetch": cmd_fetch, "import": cmd_import, "embed": cmd_embed,
      "train": cmd_train, "evaluate": cmd_evaluate, "stats": cmd_stats, "export": cmd_export,
      "restore": cmd_restore}[a.cmd](con, cfg, a)

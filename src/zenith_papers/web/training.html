@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
 <script src="/static/busy.js"></script>
+<script src="/static/report.js"></script>
 <script src="/static/pages.js"></script>
 </head>
 <body>
@@ -90,7 +91,7 @@ function renderModel(t) {
   const btn = el("button", {textContent: "Retrain now"});
   btn.onclick = async () => {
     btn.disabled = true;
-    try { await busy("Retraining the model…", () => followJob(() => post("/api/jobs/train"))); } catch (e) { await tell(e.message); }
+    try { await busy("Retraining the model…", () => followJob(() => post("/api/jobs/train"))); } catch (e) { await tellError(e.message); }
     load();
   };
   box.replaceChildren(el("span", {textContent: text + stale + " "}), el("span", {className: "actions"}, btn));
@@ -186,7 +187,7 @@ function renderKeywords(list) {
 document.getElementById("savekw").onclick = async () => {
   const r = await fetch("/api/keywords", {method: "PUT", headers: {"Content-Type": "application/json"},
                                           body: JSON.stringify({keywords: keywords.value()})});
-  if (!r.ok) { await tell(await r.text()); return; }
+  if (!r.ok) { await tellError(await r.text()); return; }
   const kws = (await r.json()).keywords;
   renderKeywords(kws);
   document.getElementById("kwstatus").textContent = `Saved ${kws.length} keyword${kws.length === 1 ? "" : "s"}; ` +
@@ -207,12 +208,12 @@ document.addEventListener("DOMContentLoaded", () => {
   nav("/training");
   document.getElementById("backup").onclick = () => download(
     "/api/backup" + (document.getElementById("slim").checked ? "?embeddings=false" : ""), "Preparing the backup…")
-    .catch((e) => tell(e.message));
+    .catch((e) => tellError(e.message));
   document.getElementById("delcopies").onclick = async () => {
     if (!await ask("Delete the copies of the database? You can no longer go back to the data as it was before " +
                    "the last update or restore.", {ok: "Delete copies", danger: true})) return;
     const r = await fetch("/api/copies", {method: "DELETE"});
-    if (!r.ok) { await tell(await r.text()); return; }
+    if (!r.ok) { await tellError(await r.text()); return; }
     renderCopies(await r.json());
   };
   document.getElementById("exportbib").onclick = () => download("/api/export/reading.bib", "Exporting…");
@@ -229,7 +230,7 @@ document.addEventListener("DOMContentLoaded", () => {
         (r.unreadable?.length ? `, ${r.unreadable.length} entries could not be read (` +
           r.unreadable.slice(0, 5).join("; ") + (r.unreadable.length > 5 ? "; …" : "") + ")" : "") + ".";
       load();
-    } catch (err) { s.textContent = "⚠ " + err.message; }
+    } catch (err) { s.replaceChildren(errorLine(err.message)); }
     e.target.value = "";
   };
   document.getElementById("restorefile").onchange = async (e) => {
@@ -245,7 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const c = r.manifest.counts;
       s.textContent = `Restored the backup of ${r.manifest.created.slice(0, 10)}: ${c.votes} votes, ${c.stars} to read, ${c.library} library entries.`;
       load();
-    } catch (err) { s.textContent = "⚠ " + err.message; }
+    } catch (err) { s.replaceChildren(errorLine(err.message)); }
     e.target.value = "";
   };
   load();

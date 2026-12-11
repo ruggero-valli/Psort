@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/desktop.js"></script>
 <script src="/static/busy.js"></script>
+<script src="/static/report.js"></script>
 <script src="/static/pages.js"></script>
 </head>
 <body>
@@ -95,7 +96,7 @@ async function addBibliography(e) {
     s.textContent = "✓ " + added.join("; ");
   } catch (err) {
     s.className = "hint err";
-    s.textContent = "⚠ " + err.message;
+    s.replaceChildren(errorLine(err.message));
   }
   e.target.value = "";
 }
@@ -103,6 +104,7 @@ async function addBibliography(e) {
 async function start() {
   const button = document.getElementById("start"), s = document.getElementById("startstatus");
   const say = (text, ok) => { s.className = "hint " + (ok ? "ok" : "err"); s.textContent = text; };
+  const fail = (message) => { s.className = "hint err"; s.replaceChildren(errorLine(message)); };
   button.disabled = true;
   say("");
   try {
@@ -120,7 +122,7 @@ async function start() {
     }
     say("No papers found in those announcements. Check the categories, then try again.");
   } catch (e) {
-    say("⚠ " + e.message);
+    fail(e.message);
   }
   button.disabled = false;
 }

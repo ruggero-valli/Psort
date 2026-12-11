@@ -7,18 +7,21 @@
 - fetch_ids(): metadata for specific arXiv ids (used by the importers).
 """
 import fnmatch
+import logging
 import re
-from contextlib import contextmanager
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 from . import db, schedule
+
+log = logging.getLogger(__name__)
 
 API = "https://export.arxiv.org/api/query"
 RSS = "https://rss.arxiv.org/rss/{feed}"
@@ -72,7 +75,7 @@ def use_system_certificates():
         import truststore
         truststore.inject_into_ssl()
     except Exception as e:                       # Python's default (works where OpenSSL finds a CA file)
-        print(f"truststore unavailable ({e}); using Python's default certificates", flush=True)
+        log.warning("truststore unavailable (%s); using Python's default certificates", e)
 
 
 def _get(url, cfg, retries=4):
@@ -93,15 +96,14 @@ def _get(url, cfg, retries=4):
                     return r.read()
             except urllib.error.HTTPError as e:
                 if e.code not in BUSY + TRANSIENT:
-                    print(f"arXiv request failed: {e!r} ({url[:200]})", flush=True)
+                    log.warning("arXiv request failed: %r (%s)", e, url[:200])
                     raise
                 error = e
             except (urllib.error.URLError, TimeoutError) as e:
                 error = e
             finally:
                 _last_request[0] = time.monotonic()
-        # in the log (zenith.log in the data folder of the Windows app), to find out why arXiv failed
-        print(f"arXiv request failed after {_last_request[0] - t0:.1f} s: {error!r} ({url[:200]})", flush=True)
+        log.warning("arXiv request failed after %.1f s: %r (%s)", _last_request[0] - t0, error, url[:200])
         if getattr(error, "code", None) in BUSY:
             if busy == len(BUSY_WAITS):
                 raise error

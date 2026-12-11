@@ -64,7 +64,7 @@ zenith-papers embed
   (default: the file name). Zenith looks up the entries with an arXiv ID on arXiv for their abstract and full
   author list; `--no-complete` skips that. Without a file, it reads `zotero_library.jsonl` in the data folder.
 - `embed` computes the embeddings Zenith has not computed yet, with the language models in use, and reports the
-  speed. The window does this by itself when it needs them.
+  speed and where the models ran (CPU or GPU). The window does this by itself when it needs them.
 
 ## The model
 

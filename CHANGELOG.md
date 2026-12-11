@@ -6,6 +6,18 @@ the data format may still change (the database is migrated automatically, after 
 ## [Unreleased]
 
 ### Added
+- **Problem reports**: every error message has a **Report this problem** link. It opens a report with the
+  error, the version of Zenith, the system and the last lines of Zenith's log, to read and change, then open as
+  a GitHub issue in the browser or copy into an email. Zenith sends nothing by itself. **Report a problem** and
+  **Show the log file** are also in Settings. Errors in a page that no message showed now appear at the top of
+  the page, with the link.
+- **A log on every system**: `zenith.log` in the data folder (on Windows only, before) records the start
+  (version and system), failed requests to arXiv and GitHub, failed tasks with their details, and errors in
+  the pages. It is kept under 1 MB (then the previous one is kept as `zenith.log.1`).
+- **The language models on a Mac's GPU**: on a Mac, Zenith runs the language models on the graphics processor
+  through Core ML, with their 16-bit models (a download of about 440 MB the first time; the embeddings of the
+  library and lists are computed again once). If the GPU fails, Zenith goes on with the CPU and logs why.
+  Settings → Language models can keep them on the CPU (the 8-bit models).
 - The copies of the database saved before an update or a restore no longer pile up in the data folder: Zenith
   deletes them after 30 days, and the Training data page shows them (number and size) with **Delete copies**.
 - **Is the ranking getting better?** On the Stats page, three charts follow the ranking list by list: the
